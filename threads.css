@@ -511,6 +511,8 @@ code.pcb-c{font-family:var(--mono);font-size:.88em;color:var(--teal);background:
 .px-win{margin-top:16px;padding:10px 14px;border-radius:10px;border:1.5px dashed var(--line2);color:var(--dim);display:flex;gap:12px;align-items:baseline;font-size:clamp(13px,1.05vw,15px)}
 .px-win b{color:var(--muted);text-decoration:line-through;text-decoration-color:#d93c3c;text-decoration-thickness:2px}
 .px-win code{font-family:var(--mono);font-size:.9em}
+.px-link{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;border-bottom:1px solid transparent}
+.px-link:hover{border-bottom-color:currentColor}
 .px-facts{display:flex;flex-direction:column;gap:12px;counter-reset:px}
 .px-facts .card{padding:14px 20px;counter-increment:px}
 .px-facts h4{margin:0 0 6px;font-size:clamp(16px,1.4vw,20px);display:flex;align-items:center;gap:10px}
@@ -580,3 +582,27 @@ code.pcb-c{font-family:var(--mono);font-size:.88em;color:var(--teal);background:
 }
 [data-name^=pvt] .pt-grid{align-items:start}
 [data-name^=pvt] .pt-procs{flex:0 0 auto}
+
+.pt-sum{padding-top:8px;border-top:1px solid var(--line)}
+
+/* black cat playing with red yarn (Process vs. Thread slide) */
+/* pinned to the bottom-left of the screen, right of the parent page's "← Library" button (left:14px; bottom:14px) */
+.cat-yarn{position:fixed;left:136px;bottom:6px;z-index:22;width:190px;height:auto;overflow:visible;pointer-events:none}
+@media (max-width:640px){.cat-yarn{width:140px;left:120px}}
+.cat-yarn *{transform-box:fill-box}
+.cy-tail{transform-origin:100% 100%;animation:cyTail 2.4s ease-in-out infinite}
+.cy-paw{transform-origin:50% 0;animation:cyPaw 2.4s ease-in-out infinite}
+.cy-head{transform-origin:30% 90%;animation:cyHead 2.4s ease-in-out infinite}
+.cy-yarn{animation:cyRoll 2.4s ease-in-out infinite}
+.cy-ball{transform-origin:50% 50%;animation:cySpin 2.4s ease-in-out infinite}
+.cy-pupil{transform-origin:50% 50%;animation:cyLook 2.4s ease-in-out infinite}
+.cy-lid{transform-origin:50% 0;transform:scaleY(0);animation:cyBlink 4.8s ease-in-out infinite}
+@keyframes cyTail{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@keyframes cyPaw{0%,28%{transform:rotate(0)}38%{transform:rotate(-62deg)}50%,100%{transform:rotate(0)}}
+@keyframes cyHead{0%,30%{transform:rotate(0)}40%{transform:rotate(4deg)}60%,100%{transform:rotate(0)}}
+@keyframes cyRoll{0%{transform:translateX(0)}32%{transform:translateX(-18px)}70%{transform:translateX(14px)}100%{transform:translateX(0)}}
+@keyframes cySpin{0%{transform:rotate(0)}32%{transform:rotate(-70deg)}70%{transform:rotate(60deg)}100%{transform:rotate(0)}}
+/* pupils follow the ball a little and widen as the cat pounces */
+@keyframes cyLook{0%,100%{transform:translateX(0) scaleX(1)}32%{transform:translateX(-.8px) scaleX(1.5)}40%{transform:translateX(0) scaleX(1.8)}70%{transform:translateX(1px) scaleX(1.2)}}
+@keyframes cyBlink{0%,84%,94%,100%{transform:scaleY(0)}89%{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.cat-yarn *{animation:none!important}}

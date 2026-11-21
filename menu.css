@@ -14,21 +14,27 @@ body{
     var(--wall);
 }
 body.open{overflow:hidden}
+html{overflow-x:clip}
+/* the bookcase stands on the floor at the bottom of the room */
+body{position:relative;display:flex;flex-direction:column}
+.menu-head,.case{position:relative;z-index:1}
+.case{width:100%}
 
 .menu-head{text-align:center;padding:40px 0 28px}
 .menu-head h1{margin:0;font-size:clamp(32px,4.4vw,52px);letter-spacing:-.02em}
 .menu-head p{margin:8px 0 0;color:var(--muted);font-family:var(--mono);font-size:14px}
+@media (max-height:820px){.menu-head{padding:20px 0 16px}}
 
 /* ---------- bookcase ---------- */
 .case{
-  max-width:980px;margin:0 auto;
+  max-width:980px;margin:auto auto 0;
   border:16px solid var(--wood);border-radius:8px;
   background:var(--back);
   box-shadow:0 30px 50px -20px rgba(60,35,10,.45), inset 0 0 40px rgba(60,35,10,.35);
 }
 .row{
   position:relative;display:flex;align-items:flex-end;gap:7px;
-  height:290px;padding:0 28px;
+  height:calc(290px * var(--k, 1));padding:0 28px;
   border-bottom:18px solid var(--wood-light);
   box-shadow:inset 0 -10px 14px -8px rgba(40,22,5,.45);
 }
@@ -37,7 +43,7 @@ body.open{overflow:hidden}
 /* ---------- a book standing on the shelf (spine view) ---------- */
 .book{
   position:relative;flex:none;padding:0;border:0;cursor:pointer;
-  width:var(--t);height:var(--h);background:none;
+  width:calc(var(--t) * var(--k, 1));height:calc(var(--h) * var(--k, 1));background:none;
   transition:transform .2s ease;
 }
 .book:hover,.book:focus-visible{transform:translateY(-10px)}
@@ -53,13 +59,63 @@ body.open{overflow:hidden}
 .spine::before,.spine::after{
   content:"";position:absolute;left:0;right:0;height:5px;background:rgba(255,255,255,.55);
 }
-.spine::before{top:16px;box-shadow:0 8px 0 rgba(255,255,255,.3)}
-.spine::after{bottom:16px;box-shadow:0 -8px 0 rgba(255,255,255,.3)}
+.spine::before{top:calc(16px * var(--k, 1));box-shadow:0 8px 0 rgba(255,255,255,.3)}
+.spine::after{bottom:calc(16px * var(--k, 1));box-shadow:0 -8px 0 rgba(255,255,255,.3)}
 .spine span{
   writing-mode:vertical-rl;transform:rotate(180deg);
-  font-weight:600;font-size:15px;letter-spacing:.04em;white-space:nowrap;
-  max-height:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;
+  font-weight:600;font-size:calc(15px * var(--k, 1));letter-spacing:.04em;white-space:nowrap;
+  max-height:calc(100% - 80px * var(--k, 1));overflow:hidden;text-overflow:ellipsis;
 }
+
+/* ---------- room decoration ---------- */
+.room{position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  /* --side: space beside the 980px bookcase (used only in left:, so % = room width); sizes use vw so they also work in top: */
+  --side:calc(50% - 490px);
+  --nw:min(230px, calc(50vw - 490px - 70px));      /* nightstand width (its height is 1.25x) */
+  --ww:min(300px, calc(50vw - 490px - 80px),       /* window width: also leave room for the nightstand below */
+           max(0px, calc((100vh - 240px - var(--nw) * 1.25) / 1.35)));
+  --cw:min(150px, calc((50vw - 490px) * .45));     /* clock width */
+  --fw:min(140px, calc((50vw - 490px) * .42));     /* framed print width */
+  --pw:min(180px, calc((50vw - 490px) * .55), max(0px, calc((100vh - 580px) * .63)));   /* plant width, below the print */
+  /* wallpaper: soft cream stripes with a small diamond motif */
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(217,130,0,.08), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%23f3ede2'/%3E%3Crect width='32' height='64' fill='%23ede3d1'/%3E%3Cpath d='M48 10l5 8-5 8-5-8z' fill='%23d8c3a0' opacity='.7'/%3E%3Cpath d='M16 42l5 8-5 8-5-8z' fill='%23cdb68f' opacity='.55'/%3E%3Ccircle cx='48' cy='50' r='1.6' fill='%23d8c3a0'/%3E%3Ccircle cx='16' cy='18' r='1.6' fill='%23cdb68f'/%3E%3C/svg%3E");
+  box-shadow:inset 0 70px 60px -50px rgba(60,35,10,.12)}
+.room svg{position:absolute;display:block;height:auto;overflow:visible}
+.room *{transform-box:fill-box}
+.rm-clock *{transform-box:view-box}   /* hands rotate around the clock centre (50,50) */
+.rm-floor{position:absolute;left:0;right:0;bottom:0;height:60px;
+  border-top:8px solid #e4d7c1;
+  background:
+    linear-gradient(rgba(40,22,5,.22),transparent 14px),
+    repeating-linear-gradient(90deg,transparent 0 158px,rgba(60,35,10,.22) 158px 160px),
+    linear-gradient(#b0804f,#9a6a3c)}
+.rm-window{width:var(--ww);top:140px;left:calc(var(--side) - 44px - var(--ww))}
+.rm-glow{position:absolute;width:calc(var(--ww) * 2.6);aspect-ratio:1;
+  top:calc(140px - var(--ww) * .62);left:calc(var(--side) - 44px - var(--ww) * 1.8);
+  background:radial-gradient(closest-side,rgba(255,226,150,.45),transparent)}
+.rm-stand{width:var(--nw);bottom:44px;left:min(calc(var(--side) - 44px - var(--ww) / 2 - var(--nw) / 2), calc(var(--side) - 24px - var(--nw)))}
+.rm-lamp-glow{transform-origin:50% 50%;animation:rmLamp 5s ease-in-out infinite}
+.rm-steam path{animation:rmSteam 3s ease-in-out infinite}
+.rm-steam path + path{animation-delay:-1.5s}
+@keyframes rmLamp{0%,100%{opacity:.85}50%{opacity:1}}
+@keyframes rmSteam{0%{transform:translateY(4px);opacity:0}40%{opacity:.8}100%{transform:translateY(-8px);opacity:0}}
+.rm-clock{width:var(--cw);top:150px;left:calc(100% - var(--side) / 2 - var(--cw) / 2)}
+.rm-frame{width:var(--fw);top:calc(150px + var(--cw) + 40px);left:calc(100% - var(--side) / 2 - var(--fw) / 2)}
+.rm-plant{width:var(--pw);bottom:44px;left:calc(100% - var(--side) / 2 - var(--pw) / 2)}
+.rm-cloud{animation:rmDrift 46s linear infinite}
+.rm-cloud2{animation-duration:64s;animation-delay:-30s}
+.rm-bird{animation:rmBird 18s linear infinite}
+.rm-curtain{animation:rmSway 7s ease-in-out infinite}
+.rm-curtain-l{transform-origin:50% 0}
+.rm-curtain-r{transform-origin:50% 0;animation-delay:-3.5s}
+.rm-leaves{transform-origin:50% 100%;animation:rmSway 6s ease-in-out infinite}
+@keyframes rmDrift{from{transform:translateX(-80px)}to{transform:translateX(190px)}}
+@keyframes rmBird{0%{transform:translate(-60px,10px)}100%{transform:translate(140px,-20px)}}
+@keyframes rmSway{0%,100%{transform:rotate(0)}50%{transform:rotate(1.2deg)}}
+/* only where there is room beside the bookcase */
+@media (max-width:1439px){.room svg,.rm-glow{display:none}}
 
 /* ---------- 3D overlay ---------- */
 #stage{position:fixed;inset:0;z-index:20;perspective:1800px;pointer-events:none;visibility:hidden}
@@ -113,10 +169,12 @@ body.open{overflow:hidden}
 
 @media (max-width:640px){
   body{padding:0 8px 40px}
+  .rm-floor{height:40px}
   .case{border-width:10px}
-  .row{height:270px;padding:0 12px;gap:5px}
+  .row{height:calc(270px * var(--k, 1));padding:0 12px;gap:5px}
 }
 @media (prefers-reduced-motion:reduce){
   .book{transition:none}
+  .room *{animation:none!important}
   #viewer{transition:none}
 }

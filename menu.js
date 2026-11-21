@@ -47,19 +47,37 @@ function layout() {
   const inner = shelf.clientWidth - 56;
   const avg = topics.reduce((a, t) => a + t.thickness, 0) / topics.length + 7;
   const n = Math.max(1, Math.floor(inner / avg));
-  if (n === perRow) return;
-  perRow = n;
-  shelf.replaceChildren();
-  const rows = Math.max(MIN_ROWS, Math.ceil(buttons.length / n));
-  for (let r = 0; r < rows; r++) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    buttons.slice(r * n, r * n + n).forEach(b => row.appendChild(b));
-    shelf.appendChild(row);
+  if (n !== perRow) {
+    perRow = n;
+    shelf.replaceChildren();
+    const rows = Math.max(MIN_ROWS, Math.ceil(buttons.length / n));
+    for (let r = 0; r < rows; r++) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      buttons.slice(r * n, r * n + n).forEach(b => row.appendChild(b));
+      shelf.appendChild(row);
+    }
   }
+  fitShelf();
+}
+
+/* shrink the shelf (rows and books) so the whole library fits the screen without scrolling */
+let shelfK = 1;
+function fitShelf() {
+  shelf.style.setProperty('--k', 1);
+  const rows = [...shelf.children];
+  const cs = getComputedStyle(shelf);
+  const fixed = document.querySelector('.menu-head').offsetHeight
+    + parseFloat(getComputedStyle(document.body).paddingBottom)
+    + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  const rowH = rows[0].offsetHeight;                         // unscaled; box-sizing includes the shelf board
+  const k = Math.min(1, Math.max(0.5, (innerHeight - fixed - 2) / (rows.length * rowH)));
+  shelfK = Math.round(k * 1000) / 1000;
+  shelf.style.setProperty('--k', shelfK);
 }
 layout();
 addEventListener('resize', () => { if (!current) layout(); });
+if (document.fonts) document.fonts.ready.then(() => { if (!current) fitShelf(); });   // header height changes with the web font
 
 /* ---------- open / close ---------- */
 let current = null;   // { t, btn, anims }
@@ -113,12 +131,13 @@ let prepared = null;   // single slot: { id, box, cover, page, live, W, H, T, vw
 function destroyPrepared() { if (prepared) { prepared.box.remove(); prepared = null; } }
 
 function prepare(t) {
-  if (prepared && prepared.id === t.id) return prepared;
+  if (prepared && prepared.id === t.id && prepared.k === shelfK) return prepared;
   destroyPrepared();
-  const T = t.thickness, H = t.height, W = Math.round(H * 0.72);   // a real, portrait book
+  const k = shelfK;                                                 // same size as the (scaled) shelf book
+  const T = t.thickness * k, H = t.height * k, W = Math.round(H * 0.72);   // a real, portrait book
   const box = document.createElement('div');
   box.className = 'box';
-  box.style.cssText = `width:${W}px;height:${H}px;--c:${t.color};--W:${W}px;`;
+  box.style.cssText = `width:${W}px;height:${H}px;--c:${t.color};--W:${W}px;--k:${k};`;
   const spine = spineEl(t);
   spine.style.width = T + 'px'; spine.style.height = H + 'px';
   const backcover = Object.assign(document.createElement('div'), { className: 'backcover' });
@@ -138,7 +157,7 @@ function prepare(t) {
   cover.querySelectorAll('p').forEach(el => el.textContent = t.subtitle || '');
   box.append(backcover, spine, page, cover);
   stage.append(box);
-  prepared = { id: t.id, box, cover, page, thumb, live, W, H, T, vw: 0, vh: 0 };
+  prepared = { id: t.id, k, box, cover, page, thumb, live, W, H, T, vw: 0, vh: 0 };
   return prepared;
 }
 
@@ -328,3 +347,17 @@ function fromHash() {
 }
 addEventListener('hashchange', fromHash);
 fromHash();
+
+/* ---------- wall clock in the room ---------- */
+(function clock() {
+  const h = $('rmHour'), m = $('rmMin'), s = $('rmSec');
+  if (!h) return;
+  const tick = () => {
+    const d = new Date(), sec = d.getSeconds(), min = d.getMinutes() + sec / 60;
+    h.setAttribute('transform', `rotate(${(d.getHours() % 12 + min / 60) * 30} 50 50)`);
+    m.setAttribute('transform', `rotate(${min * 6} 50 50)`);
+    s.setAttribute('transform', `rotate(${sec * 6} 50 50)`);
+  };
+  tick();
+  setInterval(tick, 1000);
+})();

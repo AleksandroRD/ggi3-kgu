@@ -118,6 +118,7 @@
           <div class="proc" id="procT"></div>
         </div>
         <p class="pt-note">All three threads change the <b>same</b> <code>counter</code>.</p>
+        <p class="pt-note pt-sum">Threads are <b>fast to create</b>, <b>cheap to switch</b> and talk through <b>shared memory</b>, but if one thread crashes, the <b>whole process</b> dies.</p>
       </div>
       <div class="card pt-table pt-share pt-stack">
       <div class="h sh">Shared by all threads of a process <i>· this is why they need synchronisation</i></div><div class="h pv">Private to each thread</div>
@@ -128,7 +129,61 @@
       <div class="sh"><b>Process ID and working directory</b></div><div class="pv"><b>Thread-local storage</b><span>variables marked <code>thread_local</code></span></div>
     </div>
     </div>
-    <p class="why-foot pt-foot">Threads are <b>fast to create</b>, <b>cheap to switch</b> and talk through <b>shared memory</b>, but if one thread crashes, the <b>whole process</b> dies.</p>
+    <!-- black cat playing with red yarn -->
+    <svg class="cat-yarn" viewBox="0 0 260 150" role="img" aria-label="A black cat playing with a ball of red yarn">
+      <ellipse cx="130" cy="144" rx="120" ry="4" fill="#000" opacity=".07"/>
+      <!-- tail -->
+      <path class="cy-tail" d="M62 132 C30 130 22 104 34 84 C40 74 50 76 46 86 C38 102 44 120 66 122 Z" fill="#16161c"/>
+      <!-- body -->
+      <ellipse cx="92" cy="114" rx="40" ry="30" fill="#16161c"/>
+      <!-- back paw -->
+      <ellipse cx="70" cy="140" rx="16" ry="6" fill="#16161c"/>
+      <!-- standing front leg -->
+      <rect x="108" y="108" width="13" height="36" rx="6.5" fill="#16161c"/>
+      <!-- batting paw -->
+      <g class="cy-paw"><rect x="118" y="100" width="12" height="40" rx="6" fill="#16161c"/></g>
+      <!-- head -->
+      <g class="cy-head">
+        <path d="M104 62 L108 34 L124 52 Z" fill="#16161c"/>
+        <path d="M140 52 L156 36 L156 64 Z" fill="#16161c"/>
+        <path d="M108 40 L111 52 L118 50 Z" fill="#e0486a" opacity=".55"/>
+        <path d="M153 42 L153 56 L146 52 Z" fill="#e0486a" opacity=".55"/>
+        <circle cx="131" cy="74" r="27" fill="#16161c"/>
+        <defs>
+          <clipPath id="cyEyeL"><ellipse cx="122" cy="72" rx="6" ry="7"/></clipPath>
+          <clipPath id="cyEyeR"><ellipse cx="143" cy="72" rx="6" ry="7"/></clipPath>
+        </defs>
+        <g clip-path="url(#cyEyeL)">
+          <ellipse cx="122" cy="72" rx="6" ry="7" fill="#c8e04a"/>
+          <ellipse class="cy-pupil" cx="123" cy="72" rx="1.8" ry="5.2" fill="#111"/>
+          <rect class="cy-lid" x="115" y="64" width="14" height="16" fill="#16161c"/>
+        </g>
+        <g clip-path="url(#cyEyeR)">
+          <ellipse cx="143" cy="72" rx="6" ry="7" fill="#c8e04a"/>
+          <ellipse class="cy-pupil" cx="144" cy="72" rx="1.8" ry="5.2" fill="#111"/>
+          <rect class="cy-lid" x="136" y="64" width="14" height="16" fill="#16161c"/>
+        </g>
+        <path d="M130 83 l3 0 l-1.5 2.4 Z" fill="#e0486a"/>
+        <g stroke="#5a5a66" stroke-width="1" stroke-linecap="round">
+          <path d="M118 84 L100 81"/><path d="M118 87 L101 89"/>
+          <path d="M146 84 L164 81"/><path d="M146 87 L163 89"/>
+        </g>
+      </g>
+      <!-- yarn ball + loose thread -->
+      <g class="cy-yarn">
+        <path d="M206 140 C218 146 228 136 240 142 S252 144 256 140" fill="none" stroke="#d93c3c" stroke-width="2" stroke-linecap="round"/>
+        <g class="cy-ball">
+          <circle cx="192" cy="128" r="16" fill="#d93c3c"/>
+          <g fill="none" stroke="#a82424" stroke-width="1.6" stroke-linecap="round">
+            <path d="M178 120 C186 128 196 132 206 130"/>
+            <path d="M180 136 C188 126 198 118 204 116"/>
+            <path d="M186 113 C184 124 188 136 196 143"/>
+            <path d="M199 113 C204 122 205 134 200 142"/>
+          </g>
+          <circle cx="186" cy="122" r="3" fill="#fff" opacity=".25"/>
+        </g>
+      </g>
+    </svg>
   </section>
 
   <!-- ============ SLIDE: WHY THREADS ============ -->
@@ -162,14 +217,13 @@
           <div>macOS <small>XNU</small></div>
           <div>FreeBSD</div>
         </div>
-        <div class="px-win"><b>Windows</b><span>has its own API (<code>CreateThread</code>). POSIX only through WSL or Cygwin.</span></div>
+        <div class="px-win"><b>Windows</b><span>has its own API (<code>CreateThread</code>). POSIX only through WSL or Cygwin. <a class="px-link" href="https://dev.to/viz-x/why-windows-still-resists-posix-at-the-core-and-probably-always-will-2o02" target="_blank" rel="noopener">Why? ↗</a></span></div>
       </div>
-        <div class="px-note"><b>Fun fact:</b> POSIX is an IEEE and even an ISO standard, but there is <b>no DIN norm</b> for it. So in Germany, every <code>pthread_create()</code> runs without an official permit.</div>
       </div>
       <div class="px-facts">
         <div class="card"><h4>A standard, not a program</h4><p>An IEEE standard (IEEE 1003, first published in 1988). It describes functions and how they must behave. Every operating system writes its own implementation.</p></div>
         <div class="card"><h4>What it covers</h4><p>Processes (<code class="pcb-c">fork</code>, <code class="pcb-c">exec</code>), files (<code class="pcb-c">open</code>, <code class="pcb-c">read</code>), signals, and the parts we use next: <b>threads</b> (<code class="pcb-c">pthread_*</code>) and <b>semaphores</b> (<code class="pcb-c">sem_*</code>).</p></div>
-        <div class="card"><h4>Why it matters for us</h4><p>It provides standart for creating and using threads</div>
+        <div class="card"><h4>Why it matters for us</h4><p>It provides standart for creating and using threads</p></div>
       </div>
     </div>
     <p class="why-foot">The <em class="hl"><b>p</b></em> in <b>p</b>threads stands for POSIX.</p>
