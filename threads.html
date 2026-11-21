@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads &amp; Mutexes — Interactive Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="threads.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="chip"></div>Threads &amp; Mutexes</div>
+  <div class="counter" id="counter">1 / 11</div>
+</header>
+
+<main>
+  <!-- ============ SLIDE: WHAT IS A PROCESS ============ -->
+  <section class="slide" data-name="process">
+    <div class="pr-grid">
+      <div class="pr-text">
+        <h2>What is a process?</h2>
+        <p class="lead">A <b>program</b> is just a file on disk: instructions that do nothing on their own. When you start it, the OS loads it into memory and it becomes a <b>process</b>, <em class="hl">a program in execution</em>.</p>
+        <div class="card pr-list">
+          <h4>Every process gets from the OS</h4>
+          <ul class="steps">
+            <li><span>Its own <b>address space</b>: code, data, heap and stack.</span></li>
+            <li><span>A <b>thread of execution</b>: CPU registers and a program counter pointing at the next instruction.</span></li>
+            <li><span><b>Resources</b> such as open files and network connections.</span></li>
+            <li><span>A <b>Process Control Block</b> (PCB): the OS's record of its PID, state and saved registers.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card pr-demo">
+        <div class="pr-lbl">Disk</div>
+        <div class="pr-disk">
+          <div class="pr-file" id="prFile">
+            <svg viewBox="0 0 24 30" aria-hidden="true"><path d="M2 1h14l6 6v22H2z" fill="#fff" stroke="#8591a8" stroke-width="1.5"/><path d="M16 1v6h6" fill="none" stroke="#8591a8" stroke-width="1.5"/><path d="M6 13h12M6 17h12M6 21h8" stroke="#d0d0cc" stroke-width="1.6"/></svg>
+            <div><b>player</b><span>program file · 84 KB · just bytes</span></div>
+          </div>
+          <button class="btn primary" id="prRun">▶ Run program</button>
+        </div>
+        <div class="pr-lbl">Memory (RAM) <span id="prHint">· click a process to inspect it</span></div>
+        <div class="pr-tiles" id="prTiles"></div>
+        <div class="pr-detail" id="prDetail"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: PCB SHENANIGANS ============ -->
+  <section class="slide" data-name="pcb">
+    <h2>PCB shenanigans</h2>
+    <p class="lead muted" style="margin:0 0 14px">In the lecture the PCB is one tidy table. In a real kernel it is not that simple. Linux calls it <code class="pcb-c">struct task_struct</code>: <b>hundreds of fields</b>, several kilobytes, and most of it lives in <b>other structures</b> it points to.</p>
+    <div class="pcb-grid">
+      <div class="card pcb-diag">
+        <svg id="pcbSvg" viewBox="0 0 700 430" aria-label="task_struct and the structures it points to"></svg>
+      </div>
+      <div class="card pcb-term">
+        <div class="pcb-term-h">You can peek at it: the kernel shows each process as files in <b>/proc/&lt;pid&gt;/</b></div>
+        <div class="pcb-cmds" id="pcbCmds"></div>
+        <pre class="pcb-out" id="pcbOut"></pre>
+        <div class="pcb-note">Try it on any Linux machine:
+          <span class="pcb-try"><code class="pcb-c" id="pcbTry">cat /proc/self/status</code><button class="pcb-copy" id="pcbCopy" title="Copy command" aria-label="Copy command"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg><span>Copied</span></button></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDES: PROCESS VS THREAD ============ -->
+  <section class="slide" data-name="pvt-process">
+    <div class="pt-title">
+      <h2>Process vs. Thread</h2>
+      <button class="btn pt-play" title="Space also pauses">Pause</button>
+    </div>
+    <p class="lead muted" style="margin:0 0 14px">A <b>process</b> is a running program with its own memory. Even two copies of the same program are completely <b>isolated</b> from each other.</p>
+
+    <div class="pt-grid">
+      <!-- two processes -->
+      <div class="card pt-card">
+        <div class="pt-head">
+          <h4>Two processes</h4>
+        </div>
+        <div class="pt-procs">
+          <div class="proc" id="procA"></div>
+          <div class="wall"><span>isolated</span></div>
+          <div class="proc" id="procB"></div>
+        </div>
+        <p class="pt-note">Same program, but <b>two separate copies</b> of <code>counter</code>. To talk, processes must go through the OS.</p>
+      </div>
+
+      <div class="card pt-props">
+        <h4>What separate memory means</h4>
+        <div class="good"><b>Protected</b><span>no process can read or break another one's memory</span></div>
+        <div class="bad"><b>Slow to create</b><span>a new address space and page tables</span></div>
+        <div class="bad"><b>Expensive to switch</b><span>the memory map changes, the TLB is flushed</span></div>
+        <div class="bad"><b>Inter-process communication</b><span>only through the OS: pipes, sockets, files</span></div>
+        <div class="good"><b>Crashes stay local</b><span>if one process dies, the others keep running</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-name="pvt-thread">
+    <div class="pt-title">
+      <h2>Process vs. Thread</h2>
+      <button class="btn pt-play" title="Space also pauses">Pause</button>
+    </div>
+    <p class="lead muted" style="margin:0 0 14px">A <b>thread</b> is one path of execution <em class="hl">inside</em> a process. One process can have many threads, and they all share its memory.</p>
+
+    <div class="pt-grid pt-grid-t">
+      <!-- one process, three threads -->
+      <div class="card pt-card">
+        <div class="pt-head">
+          <h4>One process, three threads</h4>
+        </div>
+        <div class="pt-procs single">
+          <div class="proc" id="procT"></div>
+        </div>
+        <p class="pt-note">All three threads change the <b>same</b> <code>counter</code>.</p>
+      </div>
+      <div class="card pt-table pt-share pt-stack">
+      <div class="h sh">Shared by all threads of a process <i>· this is why they need synchronisation</i></div><div class="h pv">Private to each thread</div>
+      <div class="sh"><b>Code</b><span>the program's instructions</span></div><div class="pv"><b>Stack</b><span>local variables and function calls</span></div>
+      <div class="sh"><b>Global and static variables</b><span>like <code>counter</code></span></div><div class="pv"><b>Program counter</b><span>the instruction it runs next</span></div>
+      <div class="sh"><b>Heap</b><span>memory from <code>malloc</code> / <code>new</code></span></div><div class="pv"><b>CPU registers</b><span>including the stack pointer</span></div>
+      <div class="sh"><b>Open files and sockets</b><span>file descriptors</span></div><div class="pv"><b>Thread ID and state</b><span>each thread is scheduled on its own</span></div>
+      <div class="sh"><b>Process ID and working directory</b></div><div class="pv"><b>Thread-local storage</b><span>variables marked <code>thread_local</code></span></div>
+    </div>
+    </div>
+    <p class="why-foot pt-foot">Threads are <b>fast to create</b>, <b>cheap to switch</b> and talk through <b>shared memory</b>, but if one thread crashes, the <b>whole process</b> dies.</p>
+  </section>
+
+  <!-- ============ SLIDE: WHY THREADS ============ -->
+  <section class="slide" data-name="why-threads">
+    <h2>Why do we need threads?</h2>
+    <p class="lead muted" style="margin:0 0 18px">A process with a single thread can only do one thing at a time. Threads let one program do several things at once.</p>
+    <div class="why-grid">
+      <div class="card"><h4>Stay responsive</h4><p>A long task runs on a background thread, so the user interface <b>never freezes</b>.</p><span class="ex">e.g. a browser downloads a file while you keep scrolling</span></div>
+      <div class="card"><h4>Use all CPU cores</h4><p>One thread runs on one core at a time. With several threads, a program can use <b>every core in parallel</b>.</p><span class="ex">e.g. a video editor renders frames on 8 cores at once</span></div>
+      <div class="card"><h4>Don't sit idle while waiting</h4><p>When one thread waits for the disk or network, the others <b>keep working</b>.</p><span class="ex">e.g. a web server gives each client its own thread</span></div>
+      <div class="card"><h4>Cheaper than processes</h4><p>Threads are <b>fast to create and switch</b>, and they share data simply by sharing memory.</p><span class="ex">no copying, no messages through the OS</span></div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: WHAT IS POSIX ============ -->
+  <section class="slide" data-name="posix">
+    <h2>Where do i get these magical threads?</h2>
+    <p class="lead muted" style="margin:0 0 18px"><b>POSIX</b> (<b>P</b>ortable <b>O</b>perating <b>S</b>ystem <b>I</b>nterface) is a standard that defines which functions an operating system offers to C programs. Write against POSIX, and the same source code compiles on every POSIX system.</p>
+    <div class="px-grid">
+      <div class="px-left">
+      <div class="card px-diag">
+        <div class="px-prog">your program <code class="pcb-c">pi.c</code></div>
+        <div class="px-wire"></div>
+        <div class="px-api">
+          <b>POSIX API</b>
+          <div class="px-fns"><code>fork</code><code>open</code><code>read</code><code>pthread_create</code><code>pthread_mutex_lock</code><code>sem_wait</code><span>…</span></div>
+        </div>
+        <div class="px-wires"><i></i><i></i><i></i></div>
+        <div class="px-os">
+          <div>Linux</div>
+          <div>macOS <small>XNU</small></div>
+          <div>FreeBSD</div>
+        </div>
+        <div class="px-win"><b>Windows</b><span>has its own API (<code>CreateThread</code>). POSIX only through WSL or Cygwin.</span></div>
+      </div>
+        <div class="px-note"><b>Fun fact:</b> POSIX is an IEEE and even an ISO standard, but there is <b>no DIN norm</b> for it. So in Germany, every <code>pthread_create()</code> runs without an official permit.</div>
+      </div>
+      <div class="px-facts">
+        <div class="card"><h4>A standard, not a program</h4><p>An IEEE standard (IEEE 1003, first published in 1988). It describes functions and how they must behave. Every operating system writes its own implementation.</p></div>
+        <div class="card"><h4>What it covers</h4><p>Processes (<code class="pcb-c">fork</code>, <code class="pcb-c">exec</code>), files (<code class="pcb-c">open</code>, <code class="pcb-c">read</code>), signals, and the parts we use next: <b>threads</b> (<code class="pcb-c">pthread_*</code>) and <b>semaphores</b> (<code class="pcb-c">sem_*</code>).</p></div>
+        <div class="card"><h4>Why it matters for us</h4><p>It provides standart for creating and using threads</div>
+      </div>
+    </div>
+    <p class="why-foot">The <em class="hl"><b>p</b></em> in <b>p</b>threads stands for POSIX.</p>
+  </section>
+
+  <!-- ============ SLIDE: CREATING PTHREADS ============ -->
+  <section class="slide" data-name="pthreads">
+    <h2>Using pthreads to speed up PI calculation</h2>
+    <p class="lead muted" style="margin:0 0 16px"><b>POSIX threads</b> (pthreads) is the standard thread library on Linux and macOS. Here four threads add up the series π = 4 − 4/3 + 4/5 − 4/7 + … into one shared variable.</p>
+    <div class="pc-grid">
+      <div class="card pc-code">
+        <div class="pc-code-h">pi.c</div>
+        <div id="pcCode"></div>
+      </div>
+      <div class="pc-side">
+        <div class="card pc-anat" data-line="pthread_create">
+          <div class="pc-call">pthread_create(<span data-a="1">&amp;t[i]</span>, <span data-a="2">NULL</span>, <span data-a="3">worker</span>, <span data-a="4">(void *)i</span>);</div>
+          <div class="pc-args">
+            <div data-a="1"><code>&amp;t[i]</code><span>where to store the new thread's ID</span></div>
+            <div data-a="2"><code>NULL</code><span>attributes; <code>NULL</code> means defaults</span></div>
+            <div data-a="3"><code>worker</code><span>the function the thread starts in: <code>void *f(void *)</code></span></div>
+            <div data-a="4"><code>(void *)i</code><span>the argument passed to that function</span></div>
+          </div>
+        </div>
+        <div class="card pc-anat" data-line="pthread_join">
+          <div class="pc-call">pthread_join(<span data-a="1">t[i]</span>, <span data-a="5">&amp;ret</span>);</div>
+          <div class="pc-args">
+            <div data-a="1"><code>t[i]</code><span>the thread to wait for; the call blocks until it ends</span></div>
+            <div data-a="5"><code>&amp;ret</code><span>where to store the thread's return value; <code>NULL</code> ignores it</span></div>
+          </div>
+        </div>
+        <div class="card pc-term">
+          <div class="pc-term-h"><span>terminal</span><button class="btn primary" id="pcRun">▶ Run</button></div>
+          <div class="pc-out" id="pcOut"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: RACE CONDITION ============ -->
+  <section class="slide" data-name="race">
+    <h2>What went wrong?</h2>
+    <p class="lead muted" style="margin:0 0 16px">Every thread runs <code class="pcb-c">pi += term;</code> on the same shared variable. It looks like one step, but the CPU does it in <b>three</b>, and another thread can slip in between them.</p>
+    <div class="rc-grid">
+      <div class="rc-left">
+        <div class="card pc-code rc-crit">
+          <div class="pc-code-h">worker() in pi.c</div>
+          <div id="rcCode"></div>
+          <div class="rc-vars">
+            <div><i class="sh"></i><code>pi</code> is a global: <b>shared</b> by all threads</div>
+            <div><i class="pv"></i><code>k</code>, <code>term</code> are locals: on each thread's <b>own stack</b></div>
+          </div>
+        </div>
+        <div class="card rc-defs">
+          <div><b>Race condition</b><span>The result depends on the timing of the threads. Each run gives a different answer.</span></div>
+          <div><b>Critical section</b><span>Code that touches shared data, like <code class="pcb-c">pi += term;</code>. Only one thread may be inside at a time.</span></div>
+        </div>
+      </div>
+      <div class="card rc-why">
+        <div class="rc-why-h">
+          <h4>Two threads, one update lost</h4>
+          <div class="rc-btns"><button class="btn" id="rcReset">Reset</button><button class="btn primary" id="rcStep">Step ›</button></div>
+        </div>
+        <div class="rc-stage">
+          <div class="rc-thr" id="rcT1" style="--c:#0f9d8f"></div>
+          <div class="rc-mem"><span>shared memory</span><div class="rc-pi"><i>pi</i><b id="rcPi">1.0</b></div><small id="rcLost"></small></div>
+          <div class="rc-thr" id="rcT2" style="--c:#e0486a"></div>
+        </div>
+        <div class="rc-msg" id="rcMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: MUTEX ============ -->
+  <section class="slide" data-name="mutex">
+    <h2>The fix: a mutex</h2>
+    <p class="lead muted" style="margin:0 0 16px">A <b>mutex</b> (<b>mut</b>ual <b>ex</b>clusion) is a lock. A thread locks it before the critical section and unlocks it afterwards. While one thread holds it, every other thread that tries to lock it has to <b>wait</b>.</p>
+    <div class="rc-grid">
+      <div class="rc-left">
+        <div class="card pc-code mx-code">
+          <div class="pc-code-h">pi.c, fixed</div>
+          <div id="mxCode"></div>
+        </div>
+        <div class="card pc-anat fn-card" id="mxApi">
+          <div class="fn" data-line="pthread_mutex_lock">
+            <div class="pc-call">pthread_mutex_lock(<span data-a="1">&amp;lock</span>);</div>
+            <div class="pc-args"><div data-a="1"><code>&amp;lock</code><span>the mutex to take. If another thread holds it, the call <b>sleeps</b> until it is released.</span></div></div>
+          </div>
+          <div class="fn" data-line="pthread_mutex_unlock">
+            <div class="pc-call">pthread_mutex_unlock(<span data-a="1">&amp;lock</span>);</div>
+            <div class="pc-args"><div data-a="1"><code>&amp;lock</code><span>the mutex to release. One waiting thread wakes up and gets it.</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="mx-right">
+        <div class="card rc-why">
+          <div class="rc-why-h">
+            <h4>Same two threads, now with a mutex</h4>
+            <div class="rc-btns"><button class="btn" id="mxReset">Reset</button><button class="btn primary" id="mxStep">Step ›</button></div>
+          </div>
+          <div class="rc-stage">
+            <div class="rc-thr" id="mxT1" style="--c:#0f9d8f"></div>
+            <div class="rc-mem">
+              <span>shared memory</span>
+              <div class="rc-pi" id="mxPiBox"><i>pi</i><b id="mxPi">1.0</b></div>
+              <div class="mx-lock" id="mxLock"></div>
+            </div>
+            <div class="rc-thr" id="mxT2" style="--c:#e0486a"></div>
+          </div>
+          <div class="rc-msg" id="mxMsg"></div>
+        </div>
+        <div class="card mx-better">
+          <b>The price:</b> locking a hundred million times is slow, because the threads mostly wait for each other. <b>Even better:</b> let each thread add into its own <code class="pcb-c">local</code> sum and lock only <b>once</b> at the end to add it to <code class="pcb-c">pi</code>.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SEMAPHORE PROBLEM ============ -->
+  <section class="slide" data-name="sem-problem">
+    <h2>New problem: a limited resource</h2>
+    <p class="lead muted" style="margin:0 0 16px">8 threads each download a file. The server accepts at most <b>3 connections</b> at once. Without synchronisation it gets overloaded. A mutex is safe, but it only lets in <b>one</b> thread at a time.</p>
+    <div class="sm-grid">
+      <div class="sm-left">
+        <div class="card pc-code">
+          <div class="pc-code-h">download.c</div>
+          <div id="spCode"></div>
+        </div>
+        <div class="card sm-q">We need a lock that lets in <b>up to 3</b> threads at once, not just 1.</div>
+      </div>
+      <div class="card sm-card" id="simProblem">
+        <div class="sm-ctl">
+          <div class="sm-modes" role="group" aria-label="Synchronisation">
+            <button data-mode="none" class="on">No synchronisation</button>
+            <button data-mode="mutex">Mutex</button>
+          </div>
+          <button class="btn primary sm-run">▶ Run</button>
+        </div>
+        <div class="sm-stage"></div>
+        <div class="sm-verdict"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SEMAPHORE ============ -->
+  <section class="slide" data-name="semaphore">
+    <h2>The fix: a semaphore</h2>
+    <p class="lead muted" style="margin:0 0 16px">A <b>semaphore</b> is a counter of free places. A thread takes a place before it enters and gives it back when it leaves. When the counter is <b>0</b>, the next thread waits.</p>
+    <div class="sm-grid">
+      <div class="sm-left">
+        <div class="card pc-code mx-code">
+          <div class="pc-code-h">download.c, fixed</div>
+          <div id="ssCode"></div>
+        </div>
+        <div class="card pc-anat fn-card" id="ssApi">
+          <div class="fn" data-line="sem_init">
+            <div class="pc-call">sem_init(<span data-a="1">&amp;slots</span>, <span data-a="2">0</span>, <span data-a="5" id="ssInitTok">3</span>);</div>
+            <div class="pc-args">
+              <div data-a="1"><code>&amp;slots</code><span>the semaphore to set up</span></div>
+              <div data-a="2"><code>0</code><span>shared by the threads of this process (non-zero: between processes)</span></div>
+              <div data-a="5"><code id="ssInitArg">3</code><span>initial value: the number of free places</span></div>
+            </div>
+          </div>
+          <div class="fn-pair">
+          <div class="fn" data-line="sem_wait">
+            <div class="pc-call">sem_wait(<span data-a="1">&amp;slots</span>);</div>
+            <div class="pc-args"><div data-a="1"><code>&amp;slots</code><span>counter above 0: decrease it and go on. At 0: <b>sleep</b> until a place is free.</span></div></div>
+          </div>
+          <div class="fn" data-line="sem_post">
+            <div class="pc-call">sem_post(<span data-a="1">&amp;slots</span>);</div>
+            <div class="pc-args"><div data-a="1"><code>&amp;slots</code><span>increase the counter and wake one waiting thread.</span></div></div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <div class="sm-right">
+        <div class="card sm-card" id="simSem">
+          <div class="sm-ctl">
+            <div class="ctl sm-init"><label>Initial value <b class="sm-init-v">3</b></label><input type="range" min="1" max="5" step="1" value="3"></div>
+            <button class="btn primary sm-run">▶ Run</button>
+          </div>
+          <div class="sm-stage"></div>
+          <div class="sm-verdict"></div>
+        </div>
+        <div class="card mx-better">A mutex is like a semaphore that starts at <b>1</b>. One difference: a mutex must be unlocked by the thread that locked it, while any thread may call <code class="pcb-c">sem_post</code>.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="nav">
+  <button class="btn" id="prev">← Prev</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="next">Next →</button>
+</nav>
+<span class="hint">← → to navigate · space = run / pause demo</span>
+
+<script src="threads.js"></script>
+</body>
+</html>
