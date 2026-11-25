@@ -91,32 +91,35 @@ const play = (el, keyframes, opts) => {
 };
 const done = a => a.finished.catch(() => {});
 
-function setHash(id) {
-  try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search); } catch (e) {}
+// the URL is index.html#<book>/<slide>, so a reload reopens the same book on the same slide
+function setHash(id, slide) {
+  const h = id ? '#' + id + (slide ? '/' + slide : '') : location.pathname + location.search;
+  try { history.replaceState(null, '', h); } catch (e) {}
 }
 
 /* ---------- preloading (so the animation never competes with page loading) ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let viewerFor = null, viewerReady = Promise.resolve();
-function preloadViewer(t) {
+function preloadViewer(t, slide) {
   if (viewerFor === t.id) return viewerReady;
   viewerFor = t.id;
+  viewer.classList.add('loading');
   viewerReady = new Promise(res => {
     const on = () => {
       let ok = true;
       try { ok = frame.contentWindow.location.href.includes(t.file); } catch (e) {}
-      if (ok) { frame.removeEventListener('load', on); res(); }
+      if (ok) { frame.removeEventListener('load', on); viewer.classList.remove('loading'); res(); }
     };
     frame.addEventListener('load', on);
   });
-  frame.src = t.file;
+  frame.src = t.file + (slide ? '#' + slide : '');
   frame.title = t.title;
   return viewerReady;
 }
-function resetViewer() { viewerFor = null; frame.src = 'about:blank'; }
+function resetViewer() { viewerFor = null; frame.src = 'about:blank'; viewer.classList.remove('loading'); }
 
-function showViewer(t) {
-  preloadViewer(t);
+function showViewer(t, slide) {
+  preloadViewer(t, slide);
   document.title = t.title;
   document.body.classList.add('open');
   viewer.classList.add('show');
@@ -130,7 +133,7 @@ let prepared = null;   // single slot: { id, box, cover, page, live, W, H, T, vw
 
 function destroyPrepared() { if (prepared) { prepared.box.remove(); prepared = null; } }
 
-function prepare(t) {
+function prepare(t, slide) {
   if (prepared && prepared.id === t.id && prepared.k === shelfK) return prepared;
   destroyPrepared();
   const k = shelfK;                                                 // same size as the (scaled) shelf book
@@ -145,10 +148,13 @@ function prepare(t) {
   page.style.transform = `translateZ(${T - 3}px)`;
   const thumb = Object.assign(document.createElement('div'), { className: 'thumb' });  // the small slide
   const live = document.createElement('iframe');                    // live presentation inside it
-  live.src = t.file;
+  const loaded = new Promise(r => live.addEventListener('load', r, { once: true }));
+  live.src = t.file + (slide ? '#' + slide : '');
   live.tabIndex = -1;
   live.setAttribute('aria-hidden', 'true');
-  thumb.appendChild(live);
+  const tint = Object.assign(document.createElement('div'), { className: 'tint' });   // makes the slide look printed
+  const edge = Object.assign(document.createElement('div'), { className: 'edge' });
+  thumb.append(live, tint, edge);
   page.appendChild(thumb);
   const cover = Object.assign(document.createElement('div'), { className: 'cover' });
   cover.style.transform = `translateZ(${T}px)`;
@@ -157,7 +163,7 @@ function prepare(t) {
   cover.querySelectorAll('p').forEach(el => el.textContent = t.subtitle || '');
   box.append(backcover, spine, page, cover);
   stage.append(box);
-  prepared = { id: t.id, k, box, cover, page, thumb, live, W, H, T, vw: 0, vh: 0 };
+  prepared = { id: t.id, k, box, cover, page, thumb, live, tint, edge, loaded, W, H, T, vw: 0, vh: 0 };
   return prepared;
 }
 
@@ -170,6 +176,8 @@ function configure(p) {
   p.sh = p.sw * vh / vw;
   Object.assign(p.thumb.style, { width: p.sw + 'px', height: p.sh + 'px',
                                  left: (p.W - p.sw) / 2 + 'px', top: (p.H - p.sh) / 2 + 'px' });
+  p.thumb.style.setProperty('--fb', p.sw * 0.07 + 'px');   // soft edge that dissolves into the page
+  p.thumb.style.setProperty('--fs', p.sw * 0.015 + 'px');
   p.live.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${p.sw / vw});`;
 }
 
@@ -187,24 +195,11 @@ buttons.forEach((b, i) => {
   b.addEventListener('blur', cool);
 });
 
-async function openBook(t, btn, animate) {
-  if (busy || current) return;
-  busy = true;
-  clearTimeout(coolTimer);
-  current = { t, btn, anims: [] };
-  setHash(t.id);
-
-  if (!animate || reduced) {
-    showViewer(t);
-    btn.style.visibility = 'hidden';
-    busy = false;
-    return;
-  }
-
-  const p = prepare(t);
+/* geometry of the trip shelf -> screen, and the box placed at its start */
+function flightPlan(t, btn, slide) {
+  const p = prepare(t, slide);
   configure(p);
-  preloadViewer(t);
-  const { box, cover, live, W, H, T, sw, vw, vh } = p;
+  const { box, W, H, T, sw, vw, vh } = p;
 
   const r = btn.getBoundingClientRect();
   const lift = -new DOMMatrixReadOnly(getComputedStyle(btn).transform).m42 || 0;   // hover raise currently applied
@@ -216,58 +211,91 @@ async function openBook(t, btn, animate) {
   // Position/size and rotation are animated separately (CSS translate / scale / rotate),
   // so the book can be spine-on for the part of the trip that is near the shelf.
   const tr = (x, y, z) => `${x}px ${y}px ${z}px`;
-  const P0 = tr(-T / 2, 0, -W / 2);                             // spine exactly over the shelf book (resting)
-  const Pr = tr(-T / 2, -lift, -W / 2);                         // ...as it is while hovered
-  const Po = tr(-T / 2, -lift, -W / 2 + W * 0.9);               // slid straight out of the shelf
-  // the book is scaled in depth too, so push it back until the page sits exactly in the screen plane
-  const P2 = tr(dx, dy, -(T - 3) * fit);                        // centred in front of the screen
-  const Pb = tr(dx + fit * W / 2, dy, -(T - 3) * fit);         // open: the two-page spread is centred
-  const P3 = tr(dx, dy, -(T - 3) * fill);                       // zoomed into the slide (it sits at the page centre)
+  const g = {
+    p, box, cover: p.cover, T, vw, vh, cx, cy, lift, fit, fill,
+    P0: tr(-T / 2, 0, -W / 2),                                  // spine exactly over the shelf book (resting)
+    Pr: tr(-T / 2, -lift, -W / 2),                              // ...as it is while hovered
+    Po: tr(-T / 2, -lift, -W / 2 + W * 0.9),                    // slid straight out of the shelf
+    // the book is scaled in depth too, so push it back until the page sits exactly in the screen plane
+    P2: tr(dx, dy, -(T - 3) * fit),                             // centred in front of the screen
+    Pb: tr(dx + fit * W / 2, dy, -(T - 3) * fit),              // open: the two-page spread is centred
+    P3: tr(dx, dy, -(T - 3) * fill),                            // zoomed into the slide (it sits at the page centre)
+  };
 
   box.style.left = (cx - W / 2) + 'px';
   box.style.top = (cy - H / 2) + 'px';
-  Object.assign(box.style, { transform: 'none', translate: Pr, rotate: 'y 90deg', scale: '1 1 1' });
+  Object.assign(box.style, { transform: 'none', translate: g.Pr, rotate: 'y 90deg', scale: '1 1 1' });
   stage.style.perspectiveOrigin = `${cx}px ${cy}px`;            // look straight at the spine, like the flat book
-  stage.classList.add('on');
-  btn.style.visibility = 'hidden';
-  await nextFrame();
+  return g;
+}
 
-  const ease = 'cubic-bezier(.45,0,.2,1)';
+// the three legs of the trip. On close they are played in reverse.
+const S = s => `${s} ${s} ${s}`;
+function legFly(g) {
   // 1) slide straight out, 2) fly toward the centre spine-first, 3) turn the cover to us.
   // Played in reverse on close: the book turns away first, travels spine-on, and slides straight in.
   const DA = 1400, s1 = 0.3, r1 = s1 + 0.5 * (1 - s1), seg = 'cubic-bezier(.45,0,.25,1)';
-  const A = play(box, [
-    { translate: Pr, scale: '1 1 1', easing: 'ease-in-out' },
-    { translate: Po, scale: '1 1 1', easing: seg, offset: s1 },
-    { translate: P2, scale: `${fit} ${fit} ${fit}` },
+  const A = play(g.box, [
+    { translate: g.Pr, scale: '1 1 1', easing: 'ease-in-out' },
+    { translate: g.Po, scale: '1 1 1', easing: seg, offset: s1 },
+    { translate: g.P2, scale: S(g.fit) },
   ], { duration: DA });
-  const Ar = play(box, [
+  const Ar = play(g.box, [
     { rotate: 'y 90deg' },
     { rotate: 'y 90deg', easing: 'cubic-bezier(.4,0,.2,1)', offset: r1 },
     { rotate: 'y 0deg' },
   ], { duration: DA });
   // the viewpoint rides along with the spine, so its sides stay edge-on (invisible) while it travels
   const Apo = play(stage, [
-    { perspectiveOrigin: `${cx}px ${cy}px` },
-    { perspectiveOrigin: `${cx}px ${cy}px`, easing: seg, offset: s1 },
-    { perspectiveOrigin: `${vw / 2 + fit * T / 2}px ${vh / 2}px` },
+    { perspectiveOrigin: `${g.cx}px ${g.cy}px` },
+    { perspectiveOrigin: `${g.cx}px ${g.cy}px`, easing: seg, offset: s1 },
+    { perspectiveOrigin: `${g.vw / 2 + g.fit * g.T / 2}px ${g.vh / 2}px` },
   ], { duration: DA });
-  Object.assign(current, { apo: Apo, ar: Ar, box, P0, Pr, lift });
   const Abd = play(backdrop, [{ opacity: 0 }, { opacity: 1 }], { duration: DA });
-  current.anims = [A, Abd];
-  await done(A);
-
-  // open the book fully, pause on the spread, then zoom into the small slide
-  const cz = `translateZ(${T}px)`, S = s => `${s} ${s} ${s}`;
-  const Bo = play(box, [{ translate: P2, scale: S(fit) }, { translate: Pb, scale: S(fit) }], { duration: 900, easing: 'ease-in-out' });
-  const Bc = play(cover, [{ transform: `${cz} rotateY(0deg)` }, { transform: `${cz} rotateY(-180deg)` }],
+  return { A, Ar, Apo, Abd };
+}
+function legOpen(g) {   // open the book fully
+  const cz = `translateZ(${g.T}px)`;
+  const Bo = play(g.box, [{ translate: g.P2, scale: S(g.fit) }, { translate: g.Pb, scale: S(g.fit) }], { duration: 900, easing: 'ease-in-out' });
+  const Bc = play(g.cover, [{ transform: `${cz} rotateY(0deg)` }, { transform: `${cz} rotateY(-180deg)` }],
                   { duration: 900, easing: 'ease-in-out' });
-  current.anims.push(Bo, Bc);
-  await done(Bo);
-  await sleep(350);
-  const Bz = play(box, [{ translate: Pb, scale: S(fit) }, { translate: P3, scale: S(fill) }], { duration: 1100, easing: ease });
-  current.anims.push(Bz);
-  await done(Bz);
+  return { Bo, Bc };
+}
+function legZoom(g) {   // zoom into the small slide; the "printed on paper" look fades away meanwhile
+  const o = { duration: 1100, easing: 'cubic-bezier(.45,0,.2,1)' };
+  const Bz = play(g.box, [{ translate: g.Pb, scale: S(g.fit) }, { translate: g.P3, scale: S(g.fill) }], o);
+  const Bt = play(g.p.tint, [{ opacity: 1 }, { opacity: 0 }], { ...o, easing: 'ease-in' });
+  const Be = play(g.p.edge, [{ opacity: 1 }, { opacity: 0 }], { ...o, easing: 'ease-in' });
+  return { Bz, Bt, Be };
+}
+
+async function openBook(t, btn, animate, slide) {
+  if (busy || current) return;
+  busy = true;
+  clearTimeout(coolTimer);
+  current = { t, btn, slide, anims: {} };
+  setHash(t.id, slide);
+
+  if (!animate || reduced) {
+    showViewer(t, slide);
+    btn.style.visibility = 'hidden';
+    busy = false;
+    return;
+  }
+
+  const g = flightPlan(t, btn);
+  preloadViewer(t);
+  stage.classList.add('on');
+  btn.style.visibility = 'hidden';
+  await nextFrame();
+
+  Object.assign(current, { g, anims: legFly(g) });
+  await done(current.anims.A);
+  Object.assign(current.anims, legOpen(g));
+  await done(current.anims.Bo);
+  await sleep(350);                                             // pause on the spread
+  Object.assign(current.anims, legZoom(g));
+  await done(current.anims.Bz);
 
   await Promise.race([viewerReady, sleep(1500)]);               // never show an unloaded viewer
   showViewer(t);
@@ -279,37 +307,50 @@ async function openBook(t, btn, animate) {
 async function closeBook() {
   if (busy || !current) return;
   busy = true;
-  const { btn, anims, box, P0, Pr, lift } = current;
+  const { t, btn } = current;
   setHash('');
   document.title = 'Library';
-  viewer.classList.remove('show');
 
-  if (!anims.length) {                       // opened without animation
-    await sleep(reduced ? 0 : 360);
+  if (reduced) {
+    viewer.classList.remove('show');
     finishClose(btn);
     return;
   }
 
-  // the miniature on the book's page shows the slide you were on (messages also work on file://)
-  if (current.slide && prepared) prepared.live.contentWindow.postMessage({ type: 'goto', name: current.slide }, '*');
+  if (!current.g) {
+    // opened straight into the viewer (page reload / deep link): build the book in its fully
+    // opened, zoomed-in state behind the viewer, showing the current slide, then fly it back
+    layout();                                   // the shelf may have changed (web font loaded, resize)
+    const g = flightPlan(t, btn, current.slide);
+    current.g = g;
+    current.anims = { ...legFly(g), ...legOpen(g), ...legZoom(g) };
+    Object.values(current.anims).forEach(a => a.finish());
+    await Promise.race([g.p.loaded, sleep(2000)]);
+    await sleep(120);                           // let the miniature paint its slide
+  } else if (current.slide) {
+    // the miniature on the book's page shows the slide you were on (messages also work on file://)
+    current.g.p.live.contentWindow.postMessage({ type: 'goto', name: current.slide }, '*');
+  }
+
+  const { g, anims: { A, Ar, Apo, Abd, Bo, Bc, Bz, Bt, Be } } = current;
+  viewer.classList.remove('show');
   stage.classList.add('on');
   await sleep(380);                           // let the viewer fade out
-  const [A, Abd, Bo, Bc, Bz] = anims;
-  Bz.reverse();
+  Bz.reverse(); Bt.reverse(); Be.reverse();
   await done(Bz);
   Bz.cancel();
   await sleep(300);
   Bo.reverse(); Bc.reverse();
   await done(Bo);
   Bo.cancel(); Bc.cancel();
-  A.reverse(); Abd.reverse(); current.ar.reverse(); current.apo.reverse();
+  A.reverse(); Abd.reverse(); Ar.reverse(); Apo.reverse();
   await done(A);
-  if (lift > 0.5) await done(play(box, [{ translate: Pr }, { translate: P0 }], { duration: 160, easing: 'ease-out' }));
+  if (g.lift > 0.5) await done(play(g.box, [{ translate: g.Pr }, { translate: g.P0 }], { duration: 160, easing: 'ease-out' }));
   finishClose(btn);
 }
 
 function finishClose(btn) {
-  [...(current?.anims || []), current?.apo, current?.ar].forEach(a => { try { a && a.cancel(); } catch (e) {} });
+  Object.values(current?.anims || {}).forEach(a => { try { a.cancel(); } catch (e) {} });
   stage.style.perspectiveOrigin = '';
   stage.classList.remove('on');
   destroyPrepared();
@@ -336,17 +377,28 @@ addEventListener('keydown', e => {
 addEventListener('message', e => {
   if (e.source !== frame.contentWindow) return;
   if (e.data === 'close-book') closeBook();
-  else if (e.data && e.data.type === 'slide' && current) current.slide = e.data.name;   // remember the open slide
+  else if (e.data && e.data.type === 'slide' && current && !busy) {               // remember the open slide
+    current.slide = e.data.name;
+    setHash(current.t.id, current.slide);
+  }
 });
 
-/* ---------- deep link: index.html#scheduling opens straight away ---------- */
+/* ---------- deep link: index.html#scheduling[/slide] opens straight away ---------- */
 function fromHash() {
-  const t = topics.find(x => x.id === location.hash.slice(1));
-  if (t && !current) openBook(t, buttons[topics.indexOf(t)], false);
+  let h = location.hash.slice(1);
+  try { h = decodeURIComponent(h); } catch (e) {}
+  const [id, slide] = h.split('/');
+  const t = topics.find(x => x.id === id);
+  if (t && !current) openBook(t, buttons[topics.indexOf(t)], false, slide);
   else if (!t && current && !busy) closeBook();
 }
 addEventListener('hashchange', fromHash);
 fromHash();
+// the viewer is shown now; if the hash was not a book, drop the cover at once (no fade)
+viewer.style.transition = 'none';
+document.documentElement.classList.remove('boot');
+viewer.offsetWidth;
+viewer.style.transition = '';
 
 /* ---------- wall clock in the room ---------- */
 (function clock() {

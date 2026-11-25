@@ -130,9 +130,13 @@ body{position:relative;display:flex;flex-direction:column}
   box-shadow:inset 8px 0 14px -8px rgba(0,0,0,.25);
 }
 .box .page{background:#fffdf8}
-.box .thumb{position:absolute;overflow:hidden;background:#fff;
-  box-shadow:0 0 0 .5px rgba(0,0,0,.18), 0 1px 3px rgba(0,0,0,.12)}
+.box .thumb{position:absolute;overflow:hidden;background:#fffdf8;isolation:isolate}
 .box .thumb iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+/* "printed" on the page: paper tint multiplied over the slide, edges dissolving into the page.
+   It fades out while zooming in, so the full-screen slide is exact. */
+.box .thumb .tint,.box .thumb .edge{position:absolute;inset:0;pointer-events:none}
+.box .thumb .tint{background:#fbf5e6;mix-blend-mode:multiply}
+.box .thumb .edge{box-shadow:inset 0 0 var(--fb) var(--fs) #fffdf8}
 .box .backcover{width:100%;height:100%;background:var(--c);filter:brightness(.7)}
 .box .cover{width:100%;height:100%;transform-origin:left center;transform-style:preserve-3d}
 .box .cover > div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -157,7 +161,17 @@ body{position:relative;display:flex;flex-direction:column}
   position:fixed;inset:0;z-index:30;background:#fff;
   opacity:0;visibility:hidden;transition:opacity .35s ease, visibility .35s;
 }
-#viewer.show{opacity:1;visibility:visible}
+#viewer.show,html.boot #viewer{opacity:1;visibility:visible}
+html.boot #viewer{transition:none}
+html.boot body{overflow:hidden}
+/* minimal loader behind the (transparent until loaded) frame; only appears if loading is slow */
+#viewer.loading::before{
+  content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;
+  border:2px solid #e5e5e2;border-top-color:var(--accent);border-radius:50%;
+  opacity:0;animation:vLoad .8s linear infinite, vIn .3s ease .4s forwards;
+}
+@keyframes vLoad{to{transform:rotate(360deg)}}
+@keyframes vIn{to{opacity:1}}
 #viewer iframe{border:0;width:100%;height:100%;display:block}
 #back{
   position:absolute;left:14px;bottom:14px;padding:8px 14px;
