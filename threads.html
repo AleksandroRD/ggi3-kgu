@@ -21,7 +21,7 @@
     <div class="pr-grid">
       <div class="pr-text">
         <h2>What is a process?</h2>
-        <p class="lead">A <b>program</b> is just a file on disk: instructions that do nothing on their own. When you start it, the OS loads it into memory and it becomes a <b>process</b>, <em class="hl">a program in execution</em>.</p>
+        <p class="lead">A <b class="pr-word">program</b> is just a file on disk: instructions that do nothing on their own. When you start it, the OS loads it into memory and it becomes a <b>process</b>, <em class="hl">a <span class="pr-word">program</span> in execution</em>.</p>
         <div class="card pr-list">
           <h4>Every process gets from the OS</h4>
           <ul class="steps">
@@ -94,8 +94,8 @@
         <h4>What separate memory means</h4>
         <div class="good"><b>Protected</b><span>no process can read or break another one's memory</span></div>
         <div class="bad"><b>Slow to create</b><span>a new address space and page tables</span></div>
-        <div class="bad"><b>Expensive to switch</b><span>the memory map changes, the TLB is flushed</span></div>
-        <div class="bad"><b>Inter-process communication</b><span>only through the OS: pipes, sockets, files</span></div>
+        <div class="bad"><b>Expensive to switch</b><span>the memory map changes, the caches and TLB go cold</span></div>
+        <div class="bad"><b>Inter-process communication</b><span>set up through the OS: pipes, sockets, files, shared memory</span></div>
         <div class="good"><b>Crashes stay local</b><span>if one process dies, the others keep running</span></div>
       </div>
     </div>
@@ -126,7 +126,7 @@
       <div class="sh"><b>Global and static variables</b><span>like <code>counter</code></span></div><div class="pv"><b>Program counter</b><span>the instruction it runs next</span></div>
       <div class="sh"><b>Heap</b><span>memory from <code>malloc</code> / <code>new</code></span></div><div class="pv"><b>CPU registers</b><span>including the stack pointer</span></div>
       <div class="sh"><b>Open files and sockets</b><span>file descriptors</span></div><div class="pv"><b>Thread ID and state</b><span>each thread is scheduled on its own</span></div>
-      <div class="sh"><b>Process ID and working directory</b></div><div class="pv"><b>Thread-local storage</b><span>variables marked <code>thread_local</code></span></div>
+      <div class="sh"><b>Process ID and working directory</b></div><div class="pv"><b>Thread-local storage</b><span>variables marked <code>_Thread_local</code></span></div>
     </div>
     </div>
     <!-- black cat playing with red yarn -->
@@ -134,10 +134,15 @@
       <ellipse cx="130" cy="144" rx="120" ry="4" fill="#000" opacity=".07"/>
       <!-- tail -->
       <path class="cy-tail" d="M62 132 C30 130 22 104 34 84 C40 74 50 76 46 86 C38 102 44 120 66 122 Z" fill="#16161c"/>
+      <!-- far hind foot (behind the body, a shade lighter) -->
+      <path d="M78 144 C74 144 74 137 80 137 L98 137 C104 137 105 144 99 144 Z" fill="#26262e"/>
       <!-- body -->
-      <ellipse cx="92" cy="114" rx="40" ry="30" fill="#16161c"/>
-      <!-- back paw -->
-      <ellipse cx="70" cy="140" rx="16" ry="6" fill="#16161c"/>
+      <ellipse cx="94" cy="111" rx="40" ry="27" fill="#16161c"/>
+      <!-- near hind leg: haunch + foot resting on the ground -->
+      <ellipse cx="70" cy="119" rx="22" ry="21" fill="#16161c"/>
+      <path d="M58 144 C53 144 53 136 60 136 L88 136 C95 136 96 144 90 144 Z" fill="#16161c"/>
+      <path d="M84 102 C95 110 97 127 88 137" fill="none" stroke="#34343f" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M88 138.5 v4 M92 138.5 v4" stroke="#34343f" stroke-width="1" stroke-linecap="round"/>
       <!-- standing front leg -->
       <rect x="108" y="108" width="13" height="36" rx="6.5" fill="#16161c"/>
       <!-- batting paw -->
@@ -200,7 +205,7 @@
 
   <!-- ============ SLIDE: WHAT IS POSIX ============ -->
   <section class="slide" data-name="posix">
-    <h2>Where do i get these magical threads?</h2>
+    <h2>Where do I get these magical threads?</h2>
     <p class="lead muted" style="margin:0 0 18px"><b>POSIX</b> (<b>P</b>ortable <b>O</b>perating <b>S</b>ystem <b>I</b>nterface) is a standard that defines which functions an operating system offers to C programs. Write against POSIX, and the same source code compiles on every POSIX system.</p>
     <div class="px-grid">
       <div class="px-left">
@@ -223,7 +228,7 @@
       <div class="px-facts">
         <div class="card"><h4>A standard, not a program</h4><p>An IEEE standard (IEEE 1003, first published in 1988). It describes functions and how they must behave. Every operating system writes its own implementation.</p></div>
         <div class="card"><h4>What it covers</h4><p>Processes (<code class="pcb-c">fork</code>, <code class="pcb-c">exec</code>), files (<code class="pcb-c">open</code>, <code class="pcb-c">read</code>), signals, and the parts we use next: <b>threads</b> (<code class="pcb-c">pthread_*</code>) and <b>semaphores</b> (<code class="pcb-c">sem_*</code>).</p></div>
-        <div class="card"><h4>Why it matters for us</h4><p>It provides standart for creating and using threads</p></div>
+        <div class="card"><h4>Why it matters for us</h4><p>It provides a standard way to create and use threads.</p></div>
       </div>
     </div>
     <p class="why-foot">The <em class="hl"><b>p</b></em> in <b>p</b>threads stands for POSIX.</p>
@@ -278,8 +283,8 @@
           </div>
         </div>
         <div class="card rc-defs">
-          <div><b>Race condition</b><span>The result depends on the timing of the threads. Each run gives a different answer.</span></div>
-          <div><b>Critical section</b><span>Code that touches shared data, like <code class="pcb-c">pi += term;</code>. Only one thread may be inside at a time.</span></div>
+          <div><b>Race condition</b><span>The result depends on the timing of the threads. Each run can give a different answer.</span></div>
+          <div><b>Critical section</b><span>Code that touches shared data, like <code class="pcb-c">pi += term;</code>.</span></div>
         </div>
       </div>
       <div class="card rc-why">
@@ -299,7 +304,7 @@
 
   <!-- ============ SLIDE: MUTEX ============ -->
   <section class="slide" data-name="mutex">
-    <h2>The fix: a mutex</h2>
+    <h2>A solution: a mutex</h2>
     <p class="lead muted" style="margin:0 0 16px">A <b>mutex</b> (<b>mut</b>ual <b>ex</b>clusion) is a lock. A thread locks it before the critical section and unlocks it afterwards. While one thread holds it, every other thread that tries to lock it has to <b>wait</b>.</p>
     <div class="rc-grid">
       <div class="rc-left">
@@ -314,7 +319,7 @@
           </div>
           <div class="fn" data-line="pthread_mutex_unlock">
             <div class="pc-call">pthread_mutex_unlock(<span data-a="1">&amp;lock</span>);</div>
-            <div class="pc-args"><div data-a="1"><code>&amp;lock</code><span>the mutex to release. One waiting thread wakes up and gets it.</span></div></div>
+            <div class="pc-args"><div data-a="1"><code>&amp;lock</code><span>the mutex to release. One waiting thread is woken up and tries to take it again. There is no queue: another thread may grab it first.</span></div></div>
           </div>
         </div>
       </div>
@@ -336,7 +341,87 @@
           <div class="rc-msg" id="mxMsg"></div>
         </div>
         <div class="card mx-better">
-          <b>The price:</b> locking a hundred million times is slow, because the threads mostly wait for each other. <b>Even better:</b> let each thread add into its own <code class="pcb-c">local</code> sum and lock only <b>once</b> at the end to add it to <code class="pcb-c">pi</code>.
+          <b>The price:</b> locking a hundred million times is slow, because the threads mostly wait for each other.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: ATOMICS ============ -->
+  <section class="slide" data-name="atomics">
+    <h2>Another solution: atomics</h2>
+    <p class="lead muted" style="margin:0 0 16px">An <b>atomic</b> operation is done by the CPU as <b>one indivisible step</b>, so no other thread can slip in the middle. No lock, no sleeping. For a <code class="pcb-c">double</code> we use <b>compare-and-swap</b>: “write the new value only if <code class="pcb-c">pi</code> still has the value I read”.</p>
+    <div class="rc-grid">
+      <div class="rc-left">
+        <div class="card pc-code mx-code">
+          <div class="pc-code-h">pi.c, fixed</div>
+          <div id="atCode"></div>
+        </div>
+        <div class="card pc-anat fn-card" id="atApi">
+          <div class="fn" data-line="atomic_compare_exchange_weak">
+            <div class="pc-call">atomic_compare_exchange_weak(<span data-a="1">&amp;pi</span>, <span data-a="2">&amp;old</span>, <span data-a="3">old + term</span>)</div>
+            <div class="pc-args">
+              <div data-a="1"><code>&amp;pi</code><span>the shared atomic variable.</span></div>
+              <div data-a="2"><code>&amp;old</code><span>the value we expect <code>pi</code> to have. On failure it is <b>refreshed</b> with the current value.</span></div>
+              <div data-a="3"><code>old + term</code><span>the new value. Returns <b>true</b> if <code>pi</code> was swapped, <b>false</b> if someone changed it first: try again. The <i>weak</i> version may also fail for no reason, so it always sits in a loop.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mx-right">
+        <div class="card rc-why">
+          <div class="rc-why-h">
+            <h4>Same two threads, now with compare-and-swap</h4>
+            <div class="rc-btns"><button class="btn" id="atReset">Reset</button><button class="btn primary" id="atStep">Step ›</button></div>
+          </div>
+          <div class="rc-stage">
+            <div class="rc-thr" id="atT1" style="--c:#0f9d8f"></div>
+            <div class="rc-mem"><span>shared memory</span><div class="rc-pi" id="atPiBox"><i>pi</i><b id="atPi">1.0</b></div><small id="atFail"></small></div>
+            <div class="rc-thr" id="atT2" style="--c:#e0486a"></div>
+          </div>
+          <div class="rc-msg" id="atMsg"></div>
+        </div>
+        <div class="card mx-better">
+          <b>No waiting:</b> for non <code class="pcb-c">int</code> values a thread that loses the race just retries, it never sleeps. For integers it is even simpler: <code class="pcb-c">atomic_fetch_add(&amp;counter, 1)</code> is a single atomic instruction: <code class="pcb-c">lock xadd</code> / <code class="pcb-c">lock add</code> on x86, <code class="pcb-c">ldadd</code> on ARM (ARMv8.1 and newer). For <code class="pcb-c">double</code> there is no such instruction, hence the loop.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: THE SOLUTION (LOCAL SUMS) ============ -->
+  <section class="slide" data-name="local-sum">
+    <h2>The solution</h2>
+    <p class="lead muted" style="margin:0 0 16px">The real problem is that the threads touch <code class="pcb-c">pi</code> a hundred million times. So don't: each thread adds its terms into its own <b>local</b> sum, then adds that sum to <code class="pcb-c">pi</code> <b>once</b> at the end, inside the mutex.</p>
+    <div class="rc-grid">
+      <div class="rc-left">
+        <div class="card pc-code mx-code">
+          <div class="pc-code-h">pi.c, fast and correct</div>
+          <div id="lsCode"></div>
+        </div>
+        <div class="card rc-defs">
+          <div><b>No race in the loop</b><span><code class="pcb-c">local</code> lives on each thread's own stack. No other thread can see it, so it needs no protection.</span></div>
+          <div><b>One lock per thread</b><span>With 4 threads, the mutex is taken <strong>4 times</strong> instead of 100,000,000. The threads almost never wait.</span></div>
+        </div>
+      </div>
+      <div class="mx-right">
+        <div class="card rc-why">
+          <div class="rc-why-h">
+            <h4>Two threads, each with its own sum</h4>
+            <div class="rc-btns"><button class="btn" id="lsReset">Reset</button><button class="btn primary" id="lsStep">Step ›</button></div>
+          </div>
+          <div class="rc-stage">
+            <div class="rc-thr" id="lsT1" style="--c:#0f9d8f"></div>
+            <div class="rc-mem">
+              <span>shared memory</span>
+              <div class="rc-pi" id="lsPiBox"><i>pi</i><b id="lsPi">0.0</b></div>
+              <div class="mx-lock" id="lsLock"></div>
+            </div>
+            <div class="rc-thr" id="lsT2" style="--c:#e0486a"></div>
+          </div>
+          <div class="rc-msg" id="lsMsg"></div>
+        </div>
+        <div class="card mx-better">
+          <b>Synchronised operations on <code class="pcb-c">pi</code>:</b> mutex or atomic version: <b>100,000,000</b>. This version: <b>4</b>. The threads now really run in parallel, and no update is ever lost. (The last bits may still differ between runs: the order of the floating-point additions varies.)
         </div>
       </div>
     </div>
@@ -370,7 +455,7 @@
 
   <!-- ============ SLIDE: SEMAPHORE ============ -->
   <section class="slide" data-name="semaphore">
-    <h2>The fix: a semaphore</h2>
+    <h2>A solution: a semaphore</h2>
     <p class="lead muted" style="margin:0 0 16px">A <b>semaphore</b> is a counter of free places. A thread takes a place before it enters and gives it back when it leaves. When the counter is <b>0</b>, the next thread waits.</p>
     <div class="sm-grid">
       <div class="sm-left">
@@ -408,7 +493,7 @@
           <div class="sm-stage"></div>
           <div class="sm-verdict"></div>
         </div>
-        <div class="card mx-better">A mutex is like a semaphore that starts at <b>1</b>. One difference: a mutex must be unlocked by the thread that locked it, while any thread may call <code class="pcb-c">sem_post</code>.</div>
+        <div class="card mx-better">A mutex is like a semaphore that starts at <b>1</b>. One difference: a mutex must be unlocked by the thread that locked it, while any thread may call <code class="pcb-c">sem_post</code>. <b>Careful on macOS:</b> <code class="pcb-c">sem_init</code> is not supported there, use <code class="pcb-c">sem_open</code> instead.</div>
       </div>
     </div>
   </section>

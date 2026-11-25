@@ -46,6 +46,8 @@ function onKey(key, e){
   else if (key === ' ' && names[cur] === 'pthreads') { if (e) e.preventDefault(); pcRun(); }
   else if (key === ' ' && names[cur] === 'race') { if (e) e.preventDefault(); rcStep(); }
   else if (key === ' ' && names[cur] === 'mutex') { if (e) e.preventDefault(); mxStep(); }
+  else if (key === ' ' && names[cur] === 'atomics') { if (e) e.preventDefault(); atStep(); }
+  else if (key === ' ' && names[cur] === 'local-sum') { if (e) e.preventDefault(); lsStep(); }
   else if (key === ' ' && names[cur] === 'sem-problem') { if (e) e.preventDefault(); simProblem.run(); }
   else if (key === ' ' && names[cur] === 'semaphore') { if (e) e.preventDefault(); simSem.run(); }
 }
@@ -143,7 +145,7 @@ function prRender(){
       </div>
     </div>
     <div>
-      <div class="pr-sub">PCB <span>(process controll block)</span></div>
+      <div class="pr-sub">PCB <span>(process control block)</span></div>
       <div class="pcb">
         <div><span>PID</span><em>${p.pid}</em></div>
         <div><span>State</span><em><span class="state st-${p.state}">${STATE_TXT[p.state]}</span></em></div>
@@ -208,7 +210,7 @@ const TS_SATS = {
   files:  { side: 0, slot: 1, t: 'files_struct',  d: ['table of open files', 'fd 0, 1, 2, 3 …'] },
   fs:     { side: 0, slot: 2, t: 'fs_struct',     d: ['current directory,', 'root directory'] },
   cred:   { side: 0, slot: 3, t: 'cred',          d: ['user and group IDs,', 'permissions'] },
-  sched:  { side: 1, slot: 0, t: 'sched_entity',  d: ['vruntime: hello again,', 'CFS!'] },
+  sched:  { side: 1, slot: 0, t: 'sched_entity',  d: ['vruntime: hello again, CFS!', '(EEVDF since Linux 6.6)'] },
   signal: { side: 1, slot: 1, t: 'signal_struct', d: ['signals, limits, shared', 'by the whole process'] },
   tasks:  { side: 1, slot: 2, t: 'other task_structs', d: ['parent, children,', 'sibling threads'] },
   regs:   { side: 1, slot: 3, t: 'thread_struct', d: ['saved CPU registers', '(for context switches)'] },
@@ -254,8 +256,8 @@ const PCB_CMDS = [
 <span class="k">Pid:</span>    2301
 <span class="k">PPid:</span>   1987
 <span class="k">Uid:</span>    1000  1000  1000  1000
-<span class="k">Threads:</span>        3
 <span class="k">VmRSS:</span>      12844 kB
+<span class="k">Threads:</span>        3
 <span class="k">voluntary_ctxt_switches:</span>     418
 <span class="k">nonvoluntary_ctxt_switches:</span>  23
 <span class="m">… 50 more lines</span>` },
@@ -285,7 +287,7 @@ const PCB_CMDS = [
 <span class="k">se.sum_exec_runtime</span>   :       1532.084214
 <span class="k">nr_switches</span>           :            441
 <span class="k">prio</span>                  :            120
-<span class="say">The scheduler's view of the process: <b>vruntime</b> is the value CFS sorts by.</span>` },
+<span class="say">The scheduler's view of the process: <b>vruntime</b> is the value CFS sorts by. Since Linux 6.6 the scheduler is <b>EEVDF</b>: it still tracks vruntime, but picks the task with the earliest virtual deadline.</span>` },
   { cmd: `ls /proc/${PID}/task`, hl: ['tasks'], out:
 `2301  2302  2303
 <span class="say">One folder per thread. In Linux <b>every thread has its own task_struct</b>. The threads of a process simply point to the same <b>mm</b> and <b>files</b>.</span>` },
@@ -539,7 +541,7 @@ function simulatePi(threads, n){
 }
 
 const pcOut = document.getElementById('pcOut');
-const PC_HEAD = '<div class="p">gcc pi.c -o pi -pthread</div><div class="exp">expected   <b>pi = 3.14159265</b></div>';
+const PC_HEAD = '<div class="p">gcc pi.c -o pi -pthread</div><div class="exp">expected   <b>pi = 3.14159264</b></div>';
 pcOut.innerHTML = PC_HEAD + '<div class="n">press Run</div>';
 let pcRuns = [];
 function pcRun(){
@@ -640,12 +642,12 @@ const MX_STEPS = [
   { t: 1, op: 0, msg: '<b style="color:#e0486a">Thread 2</b> tries to lock, but the mutex is taken. Thread 2 <b>sleeps</b> instead of loading pi.' },
   { t: 0, op: 2, msg: '<b style="color:#0f9d8f">Thread 1</b> adds 0.5: 1.5. Nobody can interfere.' },
   { t: 0, op: 3, msg: '<b style="color:#0f9d8f">Thread 1</b> stores 1.5 into pi.' },
-  { t: 0, op: 4, msg: '<b style="color:#0f9d8f">Thread 1</b> unlocks. <b style="color:#e0486a">Thread 2</b> wakes up and gets the mutex.' },
+  { t: 0, op: 4, msg: '<b style="color:#0f9d8f">Thread 1</b> unlocks. <b style="color:#e0486a">Thread 2</b> is woken up and tries again: this time the mutex is free, so it gets it.' },
   { t: 1, op: 1, msg: '<b style="color:#e0486a">Thread 2</b> loads pi: now it sees <b>1.5</b>, the updated value.' },
   { t: 1, op: 2, msg: '<b style="color:#e0486a">Thread 2</b> adds 0.3: 1.8' },
   { t: 1, op: 3, msg: '<b style="color:#e0486a">Thread 2</b> stores 1.8 into pi.' },
   { t: 1, op: 4, msg: '<b style="color:#e0486a">Thread 2</b> unlocks. The mutex is free again.' },
-  { msg: '<b>pi = 1.8</b>, correct. The mutex turned the three instructions into one step that <b>cannot be interrupted</b> by another thread.' },
+  { msg: '<b>pi = 1.8</b>, correct. The mutex turned the three instructions into one step that <b>no other thread can get into the middle of</b>. (Thread 1 can still be paused by the OS while it holds the lock, but nobody else gets in.)' },
 ];
 const MX_T = [
   { name: 'Thread 1', add: 0.5, el: document.getElementById('mxT1'), color: '#0f9d8f' },
@@ -704,6 +706,183 @@ function mxStep(){ mxAt = mxAt >= MX_STEPS.length - 1 ? 0 : mxAt + 1; mxRender()
 mxStepBtn.onclick = mxStep;
 document.getElementById('mxReset').onclick = () => { mxAt = 0; mxRender(); };
 mxRender();
+
+/* ================= SLIDE: ATOMICS ================= */
+const AT_SRC_RAW = `_Atomic double pi = 0.0;//+
+
+void *worker(void *arg) {
+    long id = (long)arg;
+    for (long k = id; k < N; k += THREADS) {
+        double term = (k % 2 ? -4.0 : 4.0) / (2 * k + 1);
+        double old = atomic_load(&pi);//+
+        while (!atomic_compare_exchange_weak(&pi, &old, old + term))//+
+            ;   // lost the race: old was refreshed, try again//+
+    }
+    return NULL;
+}`.split('\n');
+const AT_SRC = AT_SRC_RAW.map(l => l.replace('//+', ''));
+const atLines = renderCode(document.getElementById('atCode'), AT_SRC);
+AT_SRC_RAW.forEach((l, i) => { if (l.endsWith('//+')) atLines[i].classList.add('add'); });
+// wire the arguments first: wrapCall rewrites the line's last child, which must not be the tag
+wireParams(document.getElementById('atApi'), AT_SRC, atLines);
+const atCrit = atLines[AT_SRC.findIndex(l => l.includes('atomic_compare_exchange_weak'))];
+atCrit.classList.add('crit');
+atCrit.insertAdjacentHTML('beforeend', '<span class="crit-tag">atomic</span>');
+
+// step-through: t = thread, op = 0 load old, 1 compute new, 2 compare-and-swap
+const AT_STEPS = [
+  { msg: 'Again <b>pi = 1.0</b>, thread 1 adds <b>0.5</b>, thread 2 adds <b>0.3</b>. This time <code class="pcb-c">pi</code> is atomic.' },
+  { t: 0, op: 0, msg: '<b style="color:#0f9d8f">Thread 1</b> reads pi into <b>old</b>: 1.0' },
+  { t: 1, op: 0, msg: '<b style="color:#e0486a">Thread 2</b> also reads pi: <b>old = 1.0</b>. Same starting point as in the race.' },
+  { t: 0, op: 1, msg: '<b style="color:#0f9d8f">Thread 1</b> computes new = 1.0 + 0.5 = 1.5' },
+  { t: 1, op: 1, msg: '<b style="color:#e0486a">Thread 2</b> computes new = 1.0 + 0.3 = 1.3' },
+  { t: 0, op: 2, msg: '<b style="color:#0f9d8f">Thread 1</b> does compare-and-swap: pi is still 1.0 = old, so pi becomes <b>1.5</b>. Success.' },
+  { t: 1, op: 2, msg: '<b style="color:#e0486a">Thread 2</b> does compare-and-swap: it expects 1.0 but pi is now 1.5. The swap is <b>refused</b>, nothing is overwritten, and old is refreshed to 1.5.' },
+  { t: 1, op: 1, msg: '<b style="color:#e0486a">Thread 2</b> retries: new = 1.5 + 0.3 = 1.8' },
+  { t: 1, op: 2, msg: '<b style="color:#e0486a">Thread 2</b> compare-and-swap: pi is 1.5 = old, so pi becomes <b>1.8</b>. Success.' },
+  { msg: '<b>pi = 1.8</b>, correct. The lost update of the race is now caught by the failed compare, and the loser simply <b>tries again</b>.' },
+];
+const AT_T = [
+  { name: 'Thread 1', add: 0.5, el: document.getElementById('atT1'), color: '#0f9d8f' },
+  { name: 'Thread 2', add: 0.3, el: document.getElementById('atT2'), color: '#e0486a' },
+];
+const atPi = document.getElementById('atPi'), atPiBox = document.getElementById('atPiBox');
+const atFail = document.getElementById('atFail'), atMsg = document.getElementById('atMsg'), atStepBtn = document.getElementById('atStep');
+let atAt = 0;
+function atRender(){
+  let pi = 1.0, last = null, failNow = false;
+  const st = AT_T.map(() => ({ old: null, nw: null, done: -1, failed: false }));
+  for (let s = 1; s <= atAt; s++){
+    const x = AT_STEPS[s];
+    if (x.t === undefined) continue;
+    const t = st[x.t];
+    failNow = false;
+    if (x.op === 0){ t.old = pi; t.done = 0; }
+    else if (x.op === 1){ t.nw = +(t.old + AT_T[x.t].add).toFixed(1); t.done = 1; t.failed = false; }
+    else if (t.old === pi){ pi = t.nw; t.done = 2; }
+    else { t.old = pi; t.failed = true; t.done = 0; failNow = true; }
+    last = x;
+  }
+  const end = atAt === AT_STEPS.length - 1;
+  const f = v => v === null ? '–' : v.toFixed(1);
+  AT_T.forEach((T, k) => {
+    const t = st[k], cur = last && !end && last.t === k ? last.op : -1;
+    const ins = ['old ← load pi', `new ← old + ${T.add}`, 'CAS(pi, old, new)'];
+    T.el.innerHTML = `<h5>${T.name}<span>old = <b>${f(t.old)}</b> new = <b>${f(t.nw)}</b></span></h5>` +
+      ins.map((s, i) => {
+        if (i === 2 && t.failed && t.done === 0) return `<div class="rc-ins fail">CAS(pi, old, new)  refused ✗</div>`;
+        let cls = 'rc-ins';
+        if (i <= t.done) cls += ' done';
+        if (i === cur) cls += ' cur';
+        return `<div class="${cls}">${esc(s)}</div>`;
+      }).join('');
+  });
+  atPi.textContent = pi.toFixed(1);
+  atPiBox.className = 'rc-pi' + (end ? ' ok' : last && last.op === 2 && !failNow ? ' w' : '');
+  if (last && last.op === 2) atPiBox.style.setProperty('--wc', AT_T[last.t].color);
+  atFail.textContent = failNow ? 'swap refused: pi changed' : '';
+  atMsg.innerHTML = AT_STEPS[atAt].msg;
+  atStepBtn.textContent = end ? '↻ Again' : 'Step ›';
+}
+function atStep(){ atAt = atAt >= AT_STEPS.length - 1 ? 0 : atAt + 1; atRender(); }
+atStepBtn.onclick = atStep;
+document.getElementById('atReset').onclick = () => { atAt = 0; atRender(); };
+atRender();
+
+/* ================= SLIDE: THE SOLUTION (LOCAL SUMS) ================= */
+const LS_SRC_RAW = `double pi = 0.0;
+pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+
+void *worker(void *arg) {
+    long id = (long)arg;
+    double local = 0.0;//+
+    for (long k = id; k < N; k += THREADS) {
+        double term = (k % 2 ? -4.0 : 4.0) / (2 * k + 1);
+        local += term;//+
+    }
+    pthread_mutex_lock(&lock);//+
+    pi += local;//+
+    pthread_mutex_unlock(&lock);//+
+    return NULL;
+}`.split('\n');
+const LS_SRC = LS_SRC_RAW.map(l => l.replace('//+', ''));
+const lsLines = renderCode(document.getElementById('lsCode'), LS_SRC);
+LS_SRC_RAW.forEach((l, i) => { if (l.endsWith('//+')) lsLines[i].classList.add('add'); });
+[['local += term', 'private: no lock'], ['pi += local', 'once per thread']].forEach(([code, tag]) => {
+  const ln = lsLines[LS_SRC.findIndex(l => l.includes(code))];
+  ln.classList.add('crit');
+  ln.insertAdjacentHTML('beforeend', `<span class="crit-tag">${tag}</span>`);
+});
+
+// step-through: t = thread (or 'both'), op = 0/1 add a term to local, 2 lock, 3 pi += local, 4 unlock
+const LS_STEPS = [
+  { msg: '<b>pi = 0.0</b>. Thread 1 has terms <b>0.5</b> and <b>0.3</b>, thread 2 has <b>0.6</b> and <b>0.4</b>. The right answer is <b>1.8</b>.' },
+  { t: 'both', op: 0, msg: '<b>Both threads at the same time</b> add their first term to their own <b>local</b>. No lock: nobody else can touch it.' },
+  { t: 'both', op: 1, msg: 'Again both in parallel: the second term. This is the loop that runs millions of times, at full speed.' },
+  { t: 0, op: 2, msg: '<b style="color:#0f9d8f">Thread 1</b> is done with its loop and locks the mutex.' },
+  { t: 1, op: 2, msg: '<b style="color:#e0486a">Thread 2</b> finishes too and has to wait, but only <b>once</b>, for a single addition.' },
+  { t: 0, op: 3, msg: '<b style="color:#0f9d8f">Thread 1</b> adds its whole sum: pi = 0.0 + 0.8 = <b>0.8</b>' },
+  { t: 0, op: 4, msg: '<b style="color:#0f9d8f">Thread 1</b> unlocks. <b style="color:#e0486a">Thread 2</b> is woken up and tries again: this time the mutex is free, so it gets it.' },
+  { t: 1, op: 3, msg: '<b style="color:#e0486a">Thread 2</b> adds its sum: pi = 0.8 + 1.0 = <b>1.8</b>' },
+  { t: 1, op: 4, msg: '<b style="color:#e0486a">Thread 2</b> unlocks. Both threads are done.' },
+  { msg: '<b>pi = 1.8</b>, correct. The mutex was taken only <b>2 times</b>, once per thread, instead of once per term.' },
+];
+const LS_T = [
+  { name: 'Thread 1', terms: [0.5, 0.3], el: document.getElementById('lsT1'), color: '#0f9d8f' },
+  { name: 'Thread 2', terms: [0.6, 0.4], el: document.getElementById('lsT2'), color: '#e0486a' },
+];
+const lsPi = document.getElementById('lsPi'), lsPiBox = document.getElementById('lsPiBox');
+const lsLock = document.getElementById('lsLock'), lsMsg = document.getElementById('lsMsg'), lsStepBtn = document.getElementById('lsStep');
+let lsAt = 0;
+function lsRender(){
+  let pi = 0, owner = null, waiting = null, last = null, locks = 0;
+  const st = LS_T.map(() => ({ local: 0, done: -1, waiting: false }));
+  for (let s = 1; s <= lsAt; s++){
+    const x = LS_STEPS[s];
+    if (x.t === undefined) continue;
+    (x.t === 'both' ? [0, 1] : [x.t]).forEach(k => {
+      const t = st[k];
+      if (x.op <= 1){ t.local = +(t.local + LS_T[k].terms[x.op]).toFixed(1); t.done = x.op; }
+      else if (x.op === 2){
+        if (owner === null){ owner = k; t.done = 2; locks++; }
+        else { waiting = k; t.waiting = true; }
+      } else if (x.op === 3){ pi = +(pi + t.local).toFixed(1); t.done = 3; }
+      else {
+        t.done = 4;
+        owner = waiting;                       // hand the mutex to the waiting thread
+        if (waiting !== null){ st[waiting].waiting = false; st[waiting].done = 2; waiting = null; locks++; }
+      }
+    });
+    last = x;
+  }
+  const end = lsAt === LS_STEPS.length - 1;
+  LS_T.forEach((T, k) => {
+    const t = st[k], cur = last && !end && (last.t === k || last.t === 'both') ? last.op : -1;
+    const ins = [`local ← local + ${T.terms[0]}`, `local ← local + ${T.terms[1]}`, 'lock(&lock)', 'pi ← pi + local', 'unlock(&lock)'];
+    T.el.innerHTML = `<h5>${T.name}<span>local = <b>${t.local.toFixed(1)}</b></span></h5>` +
+      ins.map((s, i) => {
+        let cls = 'rc-ins' + (i === 2 || i === 4 ? ' lk' : '');
+        if (i === 2 && t.waiting) return `<div class="${cls} wait">lock(&amp;lock)  waiting…</div>`;
+        if (i <= t.done) cls += ' done';
+        if (i === cur) cls += ' cur';
+        return `<div class="${cls}">${esc(s)}</div>`;
+      }).join('');
+  });
+  lsPi.textContent = pi.toFixed(1);
+  lsPiBox.className = 'rc-pi' + (end ? ' ok' : last && last.op === 3 ? ' w' : '');
+  if (last && last.op === 3) lsPiBox.style.setProperty('--wc', LS_T[last.t].color);
+  const oc = owner === null ? 'var(--dim)' : LS_T[owner].color;
+  lsLock.innerHTML = `<span style="color:${oc}">${LOCK_SVG(owner !== null)}</span>` +
+    `<b style="color:${oc}">${owner === null ? 'mutex: free' : 'held by ' + LS_T[owner].name}</b>` +
+    `<span class="q">${waiting !== null ? LS_T[waiting].name + ' waiting' : ''}</span>` +
+    `<span>locked ${locks}×</span>`;
+  lsMsg.innerHTML = LS_STEPS[lsAt].msg;
+  lsStepBtn.textContent = end ? '↻ Again' : 'Step ›';
+}
+function lsStep(){ lsAt = lsAt >= LS_STEPS.length - 1 ? 0 : lsAt + 1; lsRender(); }
+lsStepBtn.onclick = lsStep;
+document.getElementById('lsReset').onclick = () => { lsAt = 0; lsRender(); };
+lsRender();
 
 /* ================= SLIDES: SEMAPHORES ================= */
 const SP_SRC = `void *download(void *arg) {
