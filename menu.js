@@ -5,7 +5,7 @@
 const topics = [
   { id: 'scheduling', title: 'Process Scheduling', subtitle: 'How the OS shares the CPU',
     file: 'scheduling.html', color: '#d98200', height: 236, thickness: 56 },
-  { id: 'threads', title: 'Threads & Mutexes', subtitle: 'Many paths through one program',
+  { id: 'threads', title: 'Concurrency & Synchronization', subtitle: 'Many paths through one program',
     file: 'threads.html', color: '#0f9d8f', height: 224, thickness: 52 },
 ];
 
