@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlocks — Interactive Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deadlocks.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="chip"></div>Deadlocks</div>
+  <div class="counter" id="counter">1 / 10</div>
+</header>
+
+<main>
+  <!-- ============ SLIDE: INTRO ============ -->
+  <section class="slide" data-name="intro">
+    <div class="in-grid">
+      <div>
+        <h2>Everyone is waiting,<br>nobody is moving</h2>
+        <p class="lead">Mutexes fixed our race conditions. But locks bring a new problem: two threads can each hold a lock the other one needs, and then <b>both wait forever</b>.</p>
+        <div class="card def">
+          <b>Deadlock</b>
+          <span>A set of threads is deadlocked when <em class="hl">every thread in the set is waiting for something that only another thread in the set can do</em>.</span>
+        </div>
+        <p class="lead muted in-note">No crash, no error message, no CPU usage. The program just stops making progress.</p>
+      </div>
+      <div class="card in-demo">
+        <div class="in-head">
+          <button class="btn primary" id="inGo">▶ Drive</button>
+        </div>
+        <svg id="inSvg" viewBox="0 0 360 360" aria-label="Four cars stuck in an intersection, each blocked by the next"></svg>
+        <div class="in-cap" id="inCap">Every car enters the crossing at the same time…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: TWO THREADS ============ -->
+  <section class="slide" data-name="two-threads">
+    <h2>The smallest deadlock: two threads, two locks</h2>
+    <p class="lead muted" style="margin:0 0 14px">Each bank account has its own mutex. To move money, <code>transfer()</code> locks <b>both</b> accounts. Two threads call it at the same time, in opposite directions.</p>
+    <div class="ld-grid">
+      <div class="ld-left">
+        <div class="card pc-code">
+          <div class="pc-code-h">bank.c</div>
+          <div id="ttCode"></div>
+        </div>
+        <div class="card note">Nobody wrote the locks in the “wrong” order on purpose. It is <b>the same function</b>, called with the arguments swapped.</div>
+      </div>
+      <div class="card ld-card" id="ttDemo"></div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: COFFMAN ============ -->
+  <section class="slide" data-name="coffman">
+    <h2>Four conditions for a deadlock</h2>
+    <p class="lead muted" style="margin:0 0 16px">A deadlock can only happen when <b>all four</b> of these hold at the same time <span class="muted">(Coffman, 1971)</span>. Break any one of them and deadlock is impossible.</p>
+    <div class="cf-grid">
+      <div class="card cf">
+        <i>1</i><h4>Mutual exclusion</h4>
+        <p>A resource can be held by only one thread at a time.</p>
+        <div class="cf-ex"><b>In transfer():</b> only one thread can hold <code>alice.lock</code>. That is the whole point of a mutex.</div>
+      </div>
+      <div class="card cf">
+        <i>2</i><h4>Hold and wait</h4>
+        <p>A thread holds one resource while it waits for another.</p>
+        <div class="cf-ex"><b>In transfer():</b> thread A keeps <code>alice.lock</code> while it sleeps, waiting for <code>bob.lock</code>.</div>
+      </div>
+      <div class="card cf">
+        <i>3</i><h4>No preemption</h4>
+        <p>Nobody can take a resource away. Only the holder releases it.</p>
+        <div class="cf-ex"><b>In transfer():</b> the OS will never force thread B to unlock <code>bob.lock</code>.</div>
+      </div>
+      <div class="card cf">
+        <i>4</i><h4>Circular wait</h4>
+        <p>There is a cycle: each thread waits for a resource held by the next.</p>
+        <div class="cf-ex"><b>In transfer():</b> A waits for B (bob), and B waits for A (alice).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: RESOURCE ALLOCATION GRAPH ============ -->
+  <section class="slide" data-name="rag">
+    <h2>Drawing it: the resource-allocation graph</h2>
+    <p class="lead muted" style="margin:0 0 14px">Processes (or threads) are <b>circles</b>, resources are <b>diamonds</b>. A green arrow <b>resource → process</b> means the resource is <b>assigned</b> to it. A red arrow <b>process → resource</b> means the process has <b>requested</b> it and waits.</p>
+    <div class="rg-grid">
+      <div class="card rg-card">
+        <div class="rg-head">
+          <h4>transfer() as a graph</h4>
+          <div class="rc-btns"><button class="btn" id="rgReset">Reset</button><button class="btn primary" id="rgStep">Step ›</button></div>
+        </div>
+        <svg id="rgSvg" class="rag" viewBox="0 0 720 340" aria-label="Resource-allocation graph for two processes and two resources"></svg>
+        <div class="msg" id="rgMsg"></div>
+      </div>
+      <div class="rg-side">
+        <div class="card rg-legend">
+          <div><svg viewBox="0 0 60 14"><path d="M2 7H56M49 2l7 5-7 5" class="lg-as"/></svg><span><b>assigned</b> <span class="muted">(zugeteilt)</span>: resource → process</span></div>
+          <div><svg viewBox="0 0 60 14"><path d="M2 7H56M49 2l7 5-7 5" class="lg-rq"/></svg><span><b>requested</b> <span class="muted">(angefordert)</span>: process → resource</span></div>
+          <div><svg viewBox="0 0 60 26"><path d="M30 2l11 11-11 11-11-11z" fill="#f4b6b0" stroke="#4a4a4a" stroke-width="1.5"/><circle cx="30" cy="13" r="2.6" fill="#1a1a1a"/></svg><span>each <b>dot</b> is one instance of the resource</span></div>
+        </div>
+        <div class="card note"><b>The rule:</b> if every resource has only <b>one instance</b> (like a mutex), a cycle in the graph <b>means</b> deadlock.</div>
+        <div class="card note">With <b>several instances</b> (like a semaphore with value 3), a cycle only means deadlock is <i>possible</i>. Next slide: how to check.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: BIGGER RESOURCE GRAPH ============ -->
+  <section class="slide" data-name="rag-multi">
+    <h2>A bigger graph: several instances</h2>
+    <p class="lead muted" style="margin:0 0 14px">R<sub>2</sub> has 2 instances, R<sub>4</sub> has 4. Is anyone deadlocked? <b>Reduce</b> the graph: find a process whose requests can all be granted, let it finish and give its resources back. Repeat. If every process finishes, there is no deadlock.</p>
+    <div class="rm-grid">
+      <div class="card rg-card">
+        <div class="rg-head">
+          <div class="seg" role="group" aria-label="Scenario">
+            <button data-sc="0" class="on">Scenario 1</button>
+            <button data-sc="1">Scenario 2: P<sub>3</sub> also requests R<sub>2</sub></button>
+          </div>
+          <div class="rc-btns"><button class="btn" id="rmReset">Reset</button><button class="btn primary" id="rmStep">Reduce ›</button></div>
+        </div>
+        <svg id="rmSvg" class="rag" viewBox="0 0 860 400" aria-label="Resource-allocation graph with three processes and four resources"></svg>
+        <div class="msg" id="rmMsg"></div>
+      </div>
+      <div class="rg-side">
+        <div class="card rm-tbl">
+          <div class="h">Process</div><div class="h">holds</div><div class="h">waits for</div>
+          <div id="rmTbl" style="display:contents"></div>
+        </div>
+        <div class="card note"><b>No cycle:</b> no deadlock.<br><b>Cycle, one instance each:</b> deadlock.<br><b>Cycle, several instances:</b> maybe. Reducing the graph decides it.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: STRATEGIES ============ -->
+  <section class="slide" data-name="strategies">
+    <h2>What can we do about it?</h2>
+    <p class="lead muted" style="margin:0 0 16px">There are four strategies, from “do nothing” to “clean up afterwards”.</p>
+    <div class="st-grid">
+      <div class="card st">
+        <div class="st-ic">🙈</div>
+        <h4>Ignore it</h4>
+        <p>The “ostrich algorithm”: deadlocks are rare, so the system does nothing and the user restarts the program.</p>
+        <div class="st-who">Linux, Windows and macOS do this for user programs.</div>
+      </div>
+      <div class="card st">
+        <div class="st-ic">🧱</div>
+        <h4>Prevent it</h4>
+        <p>Write the program so that one of the four conditions <b>can never</b> hold.</p>
+        <div class="st-who">What you do as a programmer. Next slide.</div>
+      </div>
+      <div class="card st">
+        <div class="st-ic">🧮</div>
+        <h4>Avoid it</h4>
+        <p>Before granting each request, check whether it could lead to a deadlock later. If so, make the thread wait.</p>
+        <div class="st-who">Needs to know the future needs of every thread. Rare in practice.</div>
+      </div>
+      <div class="card st">
+        <div class="st-ic">🚑</div>
+        <h4>Detect &amp; recover</h4>
+        <p>Let deadlocks happen, look for cycles from time to time, then break them by aborting or rolling back a thread.</p>
+        <div class="st-who">Databases do this with transactions.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: PREVENTION ============ -->
+  <section class="slide" data-name="prevention">
+    <h2>Prevention: always lock in the same order</h2>
+    <p class="lead muted" style="margin:0 0 14px">Give every lock a fixed rank (here: the account id) and <b>always</b> take the lower one first. Then a cycle can never form, which breaks <b>circular wait</b>.</p>
+    <div class="ld-grid">
+      <div class="ld-left">
+        <div class="card pc-code mx-code">
+          <div class="pc-code-h">bank.c, fixed</div>
+          <div id="pvCode"></div>
+        </div>
+        <div class="card note"><b>Another option: <code>pthread_mutex_trylock</code>.</b> It returns at once instead of sleeping. If the second lock is busy, unlock the first one, wait a bit and start over. This breaks <b>hold and wait</b>.</div>
+      </div>
+      <div class="card ld-card" id="pvDemo"></div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: AVOIDANCE ============ -->
+  <section class="slide" data-name="avoidance">
+    <h2>Avoidance: the Banker's algorithm</h2>
+    <p class="lead muted" style="margin:0 0 14px">Don't break a condition. Instead, look at <b>every single request</b> and only grant it if the system stays safe. <span class="muted">(Dijkstra, 1965)</span></p>
+    <div class="ad-grid">
+      <div class="card ad">
+        <div class="ad-tag">The idea</div>
+        <p>Every process declares in advance the <b>maximum</b> it will ever need. A request is granted only if the system stays in a <b>safe state</b>: there is still some order in which every process can get what it needs and finish.</p>
+        <p>Like a bank that never lends out so much money that it couldn't serve all customers if they came back for their full credit line.</p>
+        <div class="ad-note"><b>Unsafe is not deadlock yet.</b> It only means a deadlock <i>can</i> happen. The algorithm simply refuses to go there: the requesting process waits instead.</div>
+        <div class="ad-foot"><b>Why it is rare:</b> real programs don't know their maximum needs ahead of time, and the check runs on every single request.</div>
+      </div>
+      <div class="card ad bk" id="bk">
+        <div class="bk-head">
+          <div class="ad-tag">Example: 10 units in total</div>
+          <button class="btn primary" id="bkBtn">P₁ asks for 1 more ›</button>
+        </div>
+        <div class="bk-tbl">
+          <div class="h">Process</div><div class="h">max</div><div class="h">has</div><div class="h">still needs</div>
+          <div class="p">P<sub>1</sub></div><div>9</div><div id="bkHas1">3</div><div id="bkNeed1">6</div>
+          <div class="p">P<sub>2</sub></div><div>4</div><div>2</div><div>2</div>
+          <div class="p">P<sub>3</sub></div><div>7</div><div>2</div><div>5</div>
+        </div>
+        <div class="bk-free">free: <b id="bkFree">3</b> of 10</div>
+        <div class="bk-run" id="bkRun"></div>
+        <div class="bk-verdict" id="bkVerdict"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: DETECTION & RECOVERY ============ -->
+  <section class="slide" data-name="detection">
+    <h2>Detection and recovery</h2>
+    <p class="lead muted" style="margin:0 0 14px">Let deadlocks happen. From time to time, build the graph of who waits for whom and search it for a <b>cycle</b>. If there is one, pick a victim and break the cycle.</p>
+    <div class="ad-grid">
+      <div class="dt-left">
+        <div class="dt-opts">
+          <div class="card dt"><h4>Abort all</h4><p>Stop every process in the cycle. Simple, but all their work is lost.</p></div>
+          <div class="card dt"><h4>Abort one at a time</h4><p>Stop one victim, check again, repeat until the cycle is gone.</p></div>
+          <div class="card dt"><h4>Roll back</h4><p>Reset the victim to an earlier checkpoint and let it try again later.</p></div>
+          <div class="card dt"><h4>Take a resource away</h4><p>Preempt a resource from the victim. Only works if its state can be saved and restored.</p></div>
+        </div>
+        <div class="card note"><b>Choosing the victim:</b> the one that has done the least work, holds the fewest resources, or has the lowest priority. Careful not to pick the same one every time, or it <b>starves</b>.</div>
+      </div>
+      <div class="card pg">
+        <div class="pg-h"><span>Seen in the wild: PostgreSQL</span></div>
+        <div class="pg-body">
+<div class="s1"><i>S1</i>BEGIN;</div>
+<div class="s2"><i>S2</i>BEGIN;</div>
+<div class="s1"><i>S1</i>UPDATE accounts SET balance = balance - 50 WHERE name = 'alice';</div>
+<div class="s2"><i>S2</i>UPDATE accounts SET balance = balance - 20 WHERE name = 'bob';</div>
+<div class="s1"><i>S1</i>UPDATE accounts SET balance = balance + 50 WHERE name = 'bob';<em>-- waits for S2</em></div>
+<div class="s2"><i>S2</i>UPDATE accounts SET balance = balance + 20 WHERE name = 'alice';<em>-- waits for S1</em></div>
+<div class="gap">… 1 second later (deadlock_timeout) …</div>
+<div class="s1 err"><i>S1</i>ERROR:  deadlock detected
+DETAIL:  Process 4711 waits for ShareLock on transaction 802; blocked by process 4712.
+         Process 4712 waits for ShareLock on transaction 801; blocked by process 4711.</div>
+<div class="s2 ok"><i>S2</i>UPDATE 1<em>-- S1 was rolled back, S2 goes on</em></div>
+        </div>
+        <div class="pg-foot">The same transfer as before, but in a database. PostgreSQL finds the cycle, <b>rolls back</b> one transaction and lets the other one finish. The application has to catch the error and retry.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: LIVELOCK & STARVATION ============ -->
+  <section class="slide" data-name="livelock">
+    <h2>Look-alikes: livelock and starvation</h2>
+    <p class="lead muted" style="margin:0 0 16px">Not every “stuck” program is deadlocked. These two problems look similar but have a different cause.</p>
+    <div class="lv-grid">
+      <div class="card lv">
+        <h4>Deadlock</h4>
+        <div class="lv-pic"><div class="lv-hall"><i class="p1 still"></i><i class="p2 still"></i></div></div>
+        <p>Threads are <b>asleep</b>, waiting for each other. Nothing changes, CPU usage is 0%.</p>
+      </div>
+      <div class="card lv">
+        <h4>Livelock</h4>
+        <div class="lv-pic"><div class="lv-hall"><i class="p1 dance"></i><i class="p2 dance"></i></div></div>
+        <p>Threads are <b>busy</b> reacting to each other, but nobody makes progress. Like two people in a corridor who keep stepping to the same side.</p>
+        <div class="lv-ex">With <code>trylock</code>: both back off, both retry at the same moment, forever. <b>Fix:</b> wait a <b>random</b> time before retrying.</div>
+      </div>
+      <div class="card lv">
+        <h4>Starvation</h4>
+        <div class="lv-pic"><div class="lv-hall"><i class="p1 pass"></i><i class="p1 pass d2"></i><i class="p2 waiter"></i></div></div>
+        <p>The system makes progress, but <b>one thread never gets its turn</b>, because others always grab the lock first.</p>
+        <div class="lv-ex">The same problem as low-priority processes in priority scheduling. <b>Fix:</b> a fair lock (a queue), or aging.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav">
+  <button class="btn" id="prev">← Prev</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="next">Next →</button>
+</nav>
+<span class="hint">← → to navigate · space = run / step demo</span>
+
+<script src="deadlocks.js"></script>
+</body>
+</html>

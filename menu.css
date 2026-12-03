@@ -102,7 +102,6 @@ body{position:relative;display:flex;flex-direction:column}
 @keyframes rmLamp{0%,100%{opacity:.85}50%{opacity:1}}
 @keyframes rmSteam{0%{transform:translateY(4px);opacity:0}40%{opacity:.8}100%{transform:translateY(-8px);opacity:0}}
 .rm-clock{width:var(--cw);top:150px;left:calc(100% - var(--side) / 2 - var(--cw) / 2)}
-.rm-frame{width:var(--fw);top:calc(150px + var(--cw) + 40px);left:calc(100% - var(--side) / 2 - var(--fw) / 2)}
 .rm-plant{width:var(--pw);bottom:44px;left:calc(100% - var(--side) / 2 - var(--pw) / 2)}
 .rm-cloud{animation:rmDrift 46s linear infinite}
 .rm-cloud2{animation-duration:64s;animation-delay:-30s}
@@ -115,7 +114,23 @@ body{position:relative;display:flex;flex-direction:column}
 @keyframes rmBird{0%{transform:translate(-60px,10px)}100%{transform:translate(140px,-20px)}}
 @keyframes rmSway{0%,100%{transform:rotate(0)}50%{transform:rotate(1.2deg)}}
 /* only where there is room beside the bookcase */
-@media (max-width:1439px){.room svg,.rm-glow{display:none}}
+@media (max-width:1439px){.room svg,.rm-glow,.qr-btn{display:none}}
+
+/* ---------- framed QR code (on the wall, right of the bookcase) ---------- */
+.qr-btn{--side:calc(50% - 490px);--cw:min(150px, calc((50vw - 490px) * .45));--fw:min(140px, calc((50vw - 490px) * .42));
+  position:absolute;z-index:2;width:var(--fw);top:calc(150px + var(--cw) + 40px);left:calc(100% - var(--side) / 2 - var(--fw) / 2);
+  padding:0;border:0;background:none;cursor:zoom-in;transform-origin:50% 2%;transition:transform .2s ease}
+.qr-btn svg{display:block;width:100%;height:auto;overflow:visible}
+.qr-btn:hover,.qr-btn:focus-visible{transform:rotate(-2deg) scale(1.04)}
+.qr-btn:focus-visible{outline:3px solid #d98200;outline-offset:4px;border-radius:4px}
+.qr-pop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(26,34,51,.55);backdrop-filter:blur(3px);cursor:zoom-out}
+.qr-pop[hidden]{display:none}
+.qr-card{background:#fffdf8;border:14px solid #2f2a26;border-radius:8px;padding:min(4vh,32px);box-shadow:0 30px 80px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;align-items:center;gap:14px}
+.qr-big{display:block;width:min(70vh,80vw);height:auto}
+.qr-url{font-family:'JetBrains Mono',monospace;font-size:clamp(16px,2.6vh,26px);color:#1a2233;font-weight:500}
+.qr-close{font:inherit;font-family:'Space Grotesk',sans-serif;font-size:15px;padding:8px 18px;border-radius:9px;border:1px solid #d0d0cc;background:#f4f4f2;cursor:pointer}
+.qr-close:hover{border-color:#d98200}
 
 /* ---------- 3D overlay ---------- */
 #stage{position:fixed;inset:0;z-index:20;perspective:1800px;pointer-events:none;visibility:hidden}

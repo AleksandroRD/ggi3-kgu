@@ -7,6 +7,8 @@ const topics = [
     file: 'scheduling.html', color: '#d98200', height: 236, thickness: 56 },
   { id: 'threads', title: 'Concurrency & Synchronization', subtitle: 'Many paths through one program',
     file: 'threads.html', color: '#0f9d8f', height: 224, thickness: 52 },
+  { id: 'deadlocks', title: 'Deadlocks', subtitle: 'When everyone waits forever',
+    file: 'deadlocks.html', color: '#3a6ea5', height: 212, thickness: 42 },
 ];
 
 const MIN_ROWS = 3;
@@ -382,6 +384,44 @@ addEventListener('message', e => {
     setHash(current.t.id, current.slide);
   }
 });
+
+/* ---------- framed QR code: grows from the wall to fill the screen, and back ---------- */
+const qrBtn = $('qrBtn'), qrPop = $('qrPop'), qrCard = $('qrCard');
+// transform that puts the card exactly over the small frame on the wall
+function qrFromFrame() {
+  const a = qrBtn.getBoundingClientRect(), b = qrCard.getBoundingClientRect();
+  const k = a.width / b.width;
+  return `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px, ${a.top + a.height * .58 - (b.top + b.height / 2)}px) scale(${k})`;
+}
+function qrOpen() {
+  if (!qrPop.hidden) return;
+  qrPop.hidden = false;
+  if (!reduced) {
+    qrCard.animate([{ transform: qrFromFrame() }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    qrPop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+  }
+  $('qrClose').focus();
+}
+let qrClosing = false;
+async function qrCloseIt() {
+  if (qrPop.hidden || qrClosing) return;
+  qrClosing = true;
+  if (!reduced) {
+    const a = qrCard.animate([{ transform: 'none' }, { transform: qrFromFrame() }], { duration: 320, easing: 'cubic-bezier(.5,0,.8,.4)' });
+    qrPop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' });
+    await a.finished;
+  }
+  qrPop.getAnimations().forEach(x => x.cancel());
+  qrPop.hidden = true;
+  qrClosing = false;
+  qrBtn.focus();
+}
+qrBtn.addEventListener('click', qrOpen);
+qrPop.addEventListener('click', qrCloseIt);   // a click anywhere (the Close button too) puts it back on the wall
+// Escape closes the QR code first (capture phase, before the book's own Escape handling)
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !qrPop.hidden) { e.stopImmediatePropagation(); qrCloseIt(); }
+}, true);
 
 /* ---------- deep link: index.html#scheduling[/slide] opens straight away ---------- */
 function fromHash() {
