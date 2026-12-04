@@ -138,11 +138,16 @@ body{position:relative;display:flex;flex-direction:column}
 #stage .backdrop{position:absolute;inset:0;background:rgba(20,14,6,.55);opacity:0}
 #stage .box{position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform}
 .box > *{position:absolute;top:0;left:0}
-.box .spine{transform-origin:left center;transform:rotateY(-90deg);border-radius:0}
+.box .spine{transform-origin:left center;transform:rotateY(-90deg);border-radius:0;
+  box-shadow:inset calc(3px * var(--z)) 0 0 rgba(255,255,255,.2), inset calc(-5px * var(--z)) 0 calc(8px * var(--z)) rgba(0,0,0,.28)}
+/* the 3D book is built --z times larger than it appears (see configure() in menu.js): fixed px scale with it */
+.box .spine::before,.box .spine::after{height:calc(5px * var(--z))}
+.box .spine::before{box-shadow:0 calc(8px * var(--z)) 0 rgba(255,255,255,.3)}
+.box .spine::after{box-shadow:0 calc(-8px * var(--z)) 0 rgba(255,255,255,.3)}
 .box .cover-front,.box .cover-back{border-radius:0}  /* rounded corners let the white page peek through */
 .box .page{
   width:100%;height:100%;background:#fff;overflow:hidden;
-  box-shadow:inset 8px 0 14px -8px rgba(0,0,0,.25);
+  box-shadow:inset calc(8px * var(--z)) 0 calc(14px * var(--z)) calc(-8px * var(--z)) rgba(0,0,0,.25);
 }
 .box .page{background:#fffdf8}
 .box .thumb{position:absolute;overflow:hidden;background:#fffdf8;isolation:isolate}
@@ -161,15 +166,18 @@ body{position:relative;display:flex;flex-direction:column}
   padding:9% 10%;border-radius:2px 6px 6px 2px;
   box-shadow:inset 6px 0 0 rgba(0,0,0,.18), inset -2px 0 0 rgba(255,255,255,.2);
 }
-.cover-front .chip{width:12%;aspect-ratio:1;border:max(2px,.9%) solid #fff;border-radius:22%;position:relative}
+.box .cover-front{
+  box-shadow:inset calc(6px * var(--z)) 0 0 rgba(0,0,0,.18), inset calc(-2px * var(--z)) 0 0 rgba(255,255,255,.2);
+}
+.cover-front .chip{width:12%;aspect-ratio:1;border:max(calc(2px * var(--z, 1)),.9%) solid #fff;border-radius:22%;position:relative}
 .cover-front .chip::after{content:"";position:absolute;inset:22%;background:#fff;border-radius:18%}
 .cover-front h2{margin:0;font-size:clamp(14px,2.2vw,30px);line-height:1.08;letter-spacing:-.01em;font-size:calc(var(--W) * .11)}
 .cover-front p{margin:.6em 0 0;font-family:var(--mono);opacity:.85;font-size:calc(var(--W) * .042)}
-.cover-back{background:#fffdf8;transform:rotateY(180deg);box-shadow:inset -8px 0 14px -8px rgba(0,0,0,.25);
+.cover-back{background:#fffdf8;transform:rotateY(180deg);box-shadow:inset calc(-8px * var(--z, 1)) 0 calc(14px * var(--z, 1)) calc(-8px * var(--z, 1)) rgba(0,0,0,.25);
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 12%;color:var(--text)}
 .cover-back h3{margin:0;font-size:calc(var(--W) * .085);line-height:1.1;letter-spacing:-.01em}
 .cover-back p{margin:.7em 0 0;font-family:var(--mono);color:var(--muted);font-size:calc(var(--W) * .036)}
-.cover-back::after{content:"";width:22%;height:2px;background:var(--c);margin-top:1.2em;order:-1;margin:0 0 1.2em}
+.cover-back::after{content:"";width:22%;height:calc(2px * var(--z, 1));background:var(--c);margin-top:1.2em;order:-1;margin:0 0 1.2em}
 
 /* ---------- presentation viewer ---------- */
 #viewer{

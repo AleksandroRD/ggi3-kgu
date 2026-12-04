@@ -144,12 +144,10 @@ function prepare(t, slide) {
   const T = t.thickness * k, H = t.height * k, W = Math.round(H * 0.72);   // a real, portrait book
   const box = document.createElement('div');
   box.className = 'box';
-  box.style.cssText = `width:${W}px;height:${H}px;--c:${t.color};--W:${W}px;--k:${k};`;
+  box.style.setProperty('--c', t.color);
   const spine = spineEl(t);
-  spine.style.width = T + 'px'; spine.style.height = H + 'px';
   const backcover = Object.assign(document.createElement('div'), { className: 'backcover' });
   const page = Object.assign(document.createElement('div'), { className: 'page' });
-  page.style.transform = `translateZ(${T - 3}px)`;
   const thumb = Object.assign(document.createElement('div'), { className: 'thumb' });  // the small slide
   const live = document.createElement('iframe');                    // live presentation inside it
   const loaded = new Promise(r => live.addEventListener('load', r, { once: true }));
@@ -161,28 +159,41 @@ function prepare(t, slide) {
   thumb.append(live, tint, edge);
   page.appendChild(thumb);
   const cover = Object.assign(document.createElement('div'), { className: 'cover' });
-  cover.style.transform = `translateZ(${T}px)`;
   cover.innerHTML = '<div class="cover-front"><div class="chip"></div><div><h2></h2><p></p></div></div><div class="cover-back"><h3></h3><p></p></div>';
   cover.querySelector('h2').textContent = cover.querySelector('h3').textContent = t.title;
   cover.querySelectorAll('p').forEach(el => el.textContent = t.subtitle || '');
   box.append(backcover, spine, page, cover);
   stage.append(box);
-  prepared = { id: t.id, k, box, cover, page, thumb, live, tint, edge, loaded, W, H, T, vw: 0, vh: 0 };
+  prepared = { id: t.id, k, box, spine, cover, page, thumb, live, tint, edge, loaded, W, H, T, z: 1, vw: 0, vh: 0 };
   return prepared;
 }
 
-/* the miniature slide has the screen's shape and sits centred on the right-hand page */
+/* The miniature slide has the screen's shape and sits centred on the right-hand page.
+   The book is BUILT z times larger than it looks and shown scaled down by 1/z. Chrome rasterizes a
+   3D-animated layer once at its built size, so a book built at shelf size and zoomed ~10x looks pixelated.
+   Building it at full screen size is sharp but heavy (several screen-sized layers, and the live slide
+   repainting at full resolution), so it is built at BUILD_Q of that: the miniature slide is half the
+   screen wide. The slight softness at the very end of the zoom is hidden by fading the real viewer in early.
+   All geometry (W, H, T, sw, translate values) stays in on-screen units; only the DOM sizes use z. */
+const BUILD_Q = 0.5;
 function configure(p) {
   const vw = innerWidth, vh = innerHeight;
   if (p.vw === vw && p.vh === vh) return;
   p.vw = vw; p.vh = vh;
   p.sw = p.W * 0.84;                       // slide width on the page
   p.sh = p.sw * vh / vw;
-  Object.assign(p.thumb.style, { width: p.sw + 'px', height: p.sh + 'px',
-                                 left: (p.W - p.sw) / 2 + 'px', top: (p.H - p.sh) / 2 + 'px' });
-  p.thumb.style.setProperty('--fb', p.sw * 0.07 + 'px');   // soft edge that dissolves into the page
-  p.thumb.style.setProperty('--fs', p.sw * 0.015 + 'px');
-  p.live.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${p.sw / vw});`;
+  const z = p.z = Math.max(1, vw / p.sw * BUILD_Q);   // the built slide is BUILD_Q * vw wide
+  const bw = p.sw * z, bh = p.sh * z;                  // built size of the miniature slide
+  const { W, H, T } = p;
+  p.box.style.cssText = `--c:${p.box.style.getPropertyValue('--c')};width:${W * z}px;height:${H * z}px;--W:${W * z}px;--k:${p.k * z};--z:${z};`;
+  p.spine.style.width = T * z + 'px'; p.spine.style.height = H * z + 'px';
+  p.page.style.transform = `translateZ(${(T - 3) * z}px)`;
+  p.cover.style.transform = `translateZ(${T * z}px)`;
+  Object.assign(p.thumb.style, { width: bw + 'px', height: bh + 'px',
+                                 left: (W - p.sw) / 2 * z + 'px', top: (H - p.sh) / 2 * z + 'px' });
+  p.thumb.style.setProperty('--fb', bw * 0.07 + 'px');     // soft edge that dissolves into the page
+  p.thumb.style.setProperty('--fs', bw * 0.015 + 'px');
+  p.live.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${bw / vw});`;
 }
 
 let coolTimer;
@@ -203,7 +214,7 @@ buttons.forEach((b, i) => {
 function flightPlan(t, btn, slide) {
   const p = prepare(t, slide);
   configure(p);
-  const { box, W, H, T, sw, vw, vh } = p;
+  const { box, W, H, T, sw, vw, vh, z } = p;
 
   const r = btn.getBoundingClientRect();
   const lift = -new DOMMatrixReadOnly(getComputedStyle(btn).transform).m42 || 0;   // hover raise currently applied
@@ -216,7 +227,7 @@ function flightPlan(t, btn, slide) {
   // so the book can be spine-on for the part of the trip that is near the shelf.
   const tr = (x, y, z) => `${x}px ${y}px ${z}px`;
   const g = {
-    p, box, cover: p.cover, T, vw, vh, cx, cy, lift, fit, fill,
+    p, box, cover: p.cover, T, vw, vh, cx, cy, lift, fit, fill, z,
     P0: tr(-T / 2, 0, -W / 2),                                  // spine exactly over the shelf book (resting)
     Pr: tr(-T / 2, -lift, -W / 2),                              // ...as it is while hovered
     Po: tr(-T / 2, -lift, -W / 2 + W * 0.9),                    // slid straight out of the shelf
@@ -226,9 +237,9 @@ function flightPlan(t, btn, slide) {
     P3: tr(dx, dy, -(T - 3) * fill),                            // zoomed into the slide (it sits at the page centre)
   };
 
-  box.style.left = (cx - W / 2) + 'px';
-  box.style.top = (cy - H / 2) + 'px';
-  Object.assign(box.style, { transform: 'none', translate: g.Pr, rotate: 'y 90deg', scale: '1 1 1' });
+  box.style.left = (cx - W * z / 2) + 'px';                     // scaled about its centre, so the centre is what counts
+  box.style.top = (cy - H * z / 2) + 'px';
+  Object.assign(box.style, { transform: 'none', translate: g.Pr, rotate: 'y 90deg', scale: S(1 / z) });
   stage.style.perspectiveOrigin = `${cx}px ${cy}px`;            // look straight at the spine, like the flat book
   return g;
 }
@@ -236,13 +247,14 @@ function flightPlan(t, btn, slide) {
 // the three legs of the trip. On close they are played in reverse.
 const S = s => `${s} ${s} ${s}`;
 function legFly(g) {
+  const one = S(1 / g.z);                                       // "actual size" of the book
   // 1) slide straight out, 2) fly toward the centre spine-first, 3) turn the cover to us.
   // Played in reverse on close: the book turns away first, travels spine-on, and slides straight in.
   const DA = 1400, s1 = 0.3, r1 = s1 + 0.5 * (1 - s1), seg = 'cubic-bezier(.45,0,.25,1)';
   const A = play(g.box, [
-    { translate: g.Pr, scale: '1 1 1', easing: 'ease-in-out' },
-    { translate: g.Po, scale: '1 1 1', easing: seg, offset: s1 },
-    { translate: g.P2, scale: S(g.fit) },
+    { translate: g.Pr, scale: one, easing: 'ease-in-out' },
+    { translate: g.Po, scale: one, easing: seg, offset: s1 },
+    { translate: g.P2, scale: S(g.fit / g.z) },
   ], { duration: DA });
   const Ar = play(g.box, [
     { rotate: 'y 90deg' },
@@ -259,15 +271,16 @@ function legFly(g) {
   return { A, Ar, Apo, Abd };
 }
 function legOpen(g) {   // open the book fully
-  const cz = `translateZ(${g.T}px)`;
-  const Bo = play(g.box, [{ translate: g.P2, scale: S(g.fit) }, { translate: g.Pb, scale: S(g.fit) }], { duration: 900, easing: 'ease-in-out' });
+  const cz = `translateZ(${g.T * g.z}px)`;
+  const Bo = play(g.box, [{ translate: g.P2, scale: S(g.fit / g.z) }, { translate: g.Pb, scale: S(g.fit / g.z) }], { duration: 900, easing: 'ease-in-out' });
   const Bc = play(g.cover, [{ transform: `${cz} rotateY(0deg)` }, { transform: `${cz} rotateY(-180deg)` }],
                   { duration: 900, easing: 'ease-in-out' });
   return { Bo, Bc };
 }
+const ZOOM_MS = 1100;
 function legZoom(g) {   // zoom into the small slide; the "printed on paper" look fades away meanwhile
-  const o = { duration: 1100, easing: 'cubic-bezier(.45,0,.2,1)' };
-  const Bz = play(g.box, [{ translate: g.Pb, scale: S(g.fit) }, { translate: g.P3, scale: S(g.fill) }], o);
+  const o = { duration: ZOOM_MS, easing: 'cubic-bezier(.45,0,.2,1)' };
+  const Bz = play(g.box, [{ translate: g.Pb, scale: S(g.fit / g.z) }, { translate: g.P3, scale: S(g.fill / g.z) }], o);
   const Bt = play(g.p.tint, [{ opacity: 1 }, { opacity: 0 }], { ...o, easing: 'ease-in' });
   const Be = play(g.p.edge, [{ opacity: 1 }, { opacity: 0 }], { ...o, easing: 'ease-in' });
   return { Bz, Bt, Be };
@@ -299,10 +312,10 @@ async function openBook(t, btn, animate, slide) {
   await done(current.anims.Bo);
   await sleep(350);                                             // pause on the spread
   Object.assign(current.anims, legZoom(g));
-  await done(current.anims.Bz);
-
+  await sleep(ZOOM_MS * 0.75);                                  // the zoom's ease-out is nearly at rest here
   await Promise.race([viewerReady, sleep(1500)]);               // never show an unloaded viewer
-  showViewer(t);
+  showViewer(t);                                                // fades in over the last part of the zoom
+  await done(current.anims.Bz);
   await sleep(380);
   stage.classList.remove('on');
   busy = false;
