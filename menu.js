@@ -9,6 +9,8 @@ const topics = [
     file: 'threads.html', color: '#0f9d8f', height: 224, thickness: 52 },
   { id: 'deadlocks', title: 'Deadlocks', subtitle: 'When everyone waits forever',
     file: 'deadlocks.html', color: '#3a6ea5', height: 212, thickness: 42 },
+  { id: 'ipc', title: 'IPC & Interrupts', subtitle: 'How processes talk, and how the CPU gets interrupted',
+    file: 'ipc.html', color: '#6f58e0', height: 230, thickness: 50 },
 ];
 
 const MIN_ROWS = 3;

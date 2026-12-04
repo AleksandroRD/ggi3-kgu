@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPC &amp; Interrupts — Interactive Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ipc.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="chip"></div>IPC &amp; Interrupts</div>
+  <div class="counter" id="counter">1 / 15</div>
+</header>
+
+<main>
+  <!-- ============ SLIDE: INTRO ============ -->
+  <section class="slide" data-name="intro">
+    <div class="in-grid">
+      <div>
+        <h2>Processes are<br>isolated by design</h2>
+        <p class="lead">Each process runs in its <b>own virtual address space</b>. The MMU translates its addresses, and the kernel never maps one process's pages into another's unless asked. A crashing browser tab cannot corrupt your editor.</p>
+        <div class="card def">
+          <b>Inter-process communication (IPC)</b>
+          <span>The ways that separate processes <em class="hl">exchange data or notify each other</em>, with the help of the operating system.</span>
+        </div>
+        <p class="lead muted in-note">Isolation protects processes from each other. To cooperate, they need a channel that the kernel sets up for them.</p>
+      </div>
+      <figure class="in-map">
+        <svg viewBox="-10 -10 873 597" role="img" aria-label="Map of Berlin divided by the Wall into West and East Berlin">
+          <path d="M271 0L301 1L304 10L295 32L295 35L299 40L330 40L353 47L370 41L372 42L375 55L375 77L373 88L366 105L361 109L351 110L348 116L350 120L367 134L379 147L393 155L396 159L404 179L411 207L411 213L396 225L383 212L374 213L368 221L368 232L376 249L374 288L378 289L396 281L419 290L429 290L436 286L443 278L459 286L466 299L463 307L455 317L471 323L478 329L485 346L497 359L500 370L497 378L475 375L473 377L474 383L517 426L547 445L553 456L553 470L546 494L533 496L508 506L504 505L500 498L495 468L491 461L464 468L447 469L440 472L434 480L434 489L443 502L443 518L439 540L435 545L430 547L395 545L389 543L387 541L386 529L382 522L358 504L348 487L340 479L332 475L326 480L321 489L304 503L301 503L294 496L287 481L281 476L273 478L259 491L247 494L237 494L225 489L221 480L216 454L199 454L180 458L148 469L138 474L132 480L131 495L133 502L126 510L127 526L123 533L117 534L112 530L103 508L100 505L92 522L89 523L71 505L58 484L51 477L39 472L29 472L25 464L25 454L28 446L54 431L65 418L65 404L57 392L56 386L57 365L64 344L87 314L127 277L126 272L123 269L103 261L96 232L97 193L104 174L107 159L107 126L103 119L99 119L87 131L81 131L76 127L76 121L89 111L115 104L121 97L123 91L132 92L146 99L168 118L174 121L181 120L188 111L188 101L185 95L173 83L172 77L188 44L194 38L200 36L225 36L246 39L250 35L251 30L243 15L244 10L247 7L268 7L271 4L271 0Z" fill="#dfe8f8" stroke="#9fb3d6" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M399 0L408 0L412 4L419 4L436 21L449 20L452 17L453 3L457 0L563 1L556 31L550 35L538 36L531 46L527 56L525 75L533 97L541 104L566 105L582 113L597 133L605 154L613 160L625 160L627 162L629 176L636 191L649 199L664 204L671 218L675 231L675 239L677 241L685 234L692 233L716 238L719 243L716 250L700 257L693 264L683 287L678 314L670 329L670 341L664 351L672 351L675 360L679 362L682 357L683 349L693 343L702 333L707 332L722 344L735 346L759 364L762 371L762 382L767 389L770 389L773 386L773 375L769 359L770 356L774 356L784 365L799 387L821 398L833 411L833 417L826 419L821 423L818 431L817 443L808 450L805 456L805 465L815 482L813 491L803 500L790 503L775 511L754 527L754 534L761 542L761 551L758 557L751 562L741 561L733 564L727 569L723 576L698 576L703 568L703 563L697 556L694 547L691 544L684 543L680 540L669 542L653 552L643 514L639 511L630 512L617 520L609 522L580 523L573 521L571 515L577 502L574 500L562 500L548 494L555 468L554 453L551 447L518 425L477 385L475 381L475 377L477 376L494 380L498 379L501 374L501 366L498 358L488 348L479 328L472 322L457 316L465 307L467 301L467 296L461 286L443 276L433 286L426 289L418 288L399 280L391 280L379 287L375 286L378 251L370 233L370 220L375 214L380 213L396 227L413 213L413 209L406 180L398 159L390 151L380 146L368 133L355 123L351 119L350 113L363 110L371 99L377 74L377 58L372 39L387 26L399 0Z" fill="#e6dffb" stroke="#b3a6e6" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M368 42L372 42L375 55L375 77L373 88L366 105L361 109L351 110L348 116L350 120L367 134L379 147L393 155L396 159L404 179L411 207L411 213L396 225L383 212L374 213L368 221L368 232L376 249L374 288L378 289L396 281L419 290L429 290L436 286L443 278L460 287L466 299L463 307L455 317L471 323L478 329L485 346L497 359L500 370L497 378L475 375L473 377L474 383L517 426L543 442L551 450L553 456L553 470L546 494L544 494" fill="none" stroke="#e4ddcd" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M368 42L372 42L375 55L375 77L373 88L366 105L361 109L351 110L348 116L350 120L367 134L379 147L393 155L396 159L404 179L411 207L411 213L396 225L383 212L374 213L368 221L368 232L376 249L374 288L378 289L396 281L419 290L429 290L436 286L443 278L460 287L466 299L463 307L455 317L471 323L478 329L485 346L497 359L500 370L497 378L475 375L473 377L474 383L517 426L543 442L551 450L553 456L553 470L546 494L544 494" fill="none" stroke="#3a4459" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+
+          <g id="inFx">
+            <g class="fx" data-i="0"><g transform="translate(150 330)"><g class="pop">
+              <g transform="translate(0 -82)"><circle class="wave" r="64"/><circle class="wave" r="64" style="animation-delay:.8s"/><circle class="wave" r="64" style="animation-delay:1.6s"/></g>
+              <path d="M-16 0L0-80L16 0M-12-14H12M-8-34H8M-4-54H4M-12-14L8-34M12-14L-8-34M-8-34L4-54M8-34L-4-54" fill="none" stroke="#3a4459" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cy="-82" r="4.5" fill="#e0486a"/></g></g><g transform="translate(690 350)"><g class="pop">
+              <g transform="translate(0 -82)"><circle class="wave" r="64"/><circle class="wave" r="64" style="animation-delay:.8s"/><circle class="wave" r="64" style="animation-delay:1.6s"/></g>
+              <path d="M-16 0L0-80L16 0M-12-14H12M-8-34H8M-4-54H4M-12-14L8-34M12-14L-8-34M-8-34L4-54M8-34L-4-54" fill="none" stroke="#3a4459" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cy="-82" r="4.5" fill="#e0486a"/></g></g></g>
+            <g class="fx" data-i="1"><g transform="translate(215 235)"><g class="drift-r">
+              <path d="M0-26C16-26 22-12 22-2C22 12 8 20 0 26C-8 20-22 12-22-2C-22-12-16-26 0-26Z" fill="#fff" stroke="#3a4459" stroke-width="2"/>
+              <path d="M0-26V26M-12-21C-16-8-8 14 0 26M12-21C16-8 8 14 0 26" fill="none" stroke="#c9d0dc" stroke-width="1.2"/>
+              <path d="M-7 22L-5 38M7 22L5 38" stroke="#3a4459" stroke-width="1.2"/>
+              <rect x="-7" y="38" width="14" height="9" rx="1.5" fill="#3a4459"/><path d="M0 47V56" stroke="#3a4459" stroke-width="1.5"/></g></g><g transform="translate(590 140)"><g class="drift-l">
+              <path d="M0-26C16-26 22-12 22-2C22 12 8 20 0 26C-8 20-22 12-22-2C-22-12-16-26 0-26Z" fill="#fff" stroke="#3a4459" stroke-width="2"/>
+              <path d="M0-26V26M-12-21C-16-8-8 14 0 26M12-21C16-8 8 14 0 26" fill="none" stroke="#c9d0dc" stroke-width="1.2"/>
+              <path d="M-7 22L-5 38M7 22L5 38" stroke="#3a4459" stroke-width="1.2"/>
+              <rect x="-7" y="38" width="14" height="9" rx="1.5" fill="#3a4459"/><path d="M0 47V56" stroke="#3a4459" stroke-width="1.5"/></g></g></g>
+            <g class="fx" data-i="2"><g opacity="0">
+              <animateMotion dur="4.8s" repeatCount="indefinite" begin="indefinite" data-d="0" path="M180 440Q440 290 700 430"/>
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.85;1" dur="4.8s" repeatCount="indefinite" begin="indefinite" data-d="0"/>
+              <g transform="scale(1 1)">
+                <path d="M-18 4C-10-6 6-8 13-3L16 0C14 7 4 10-6 9Z" fill="#9aa5b8" stroke="#3a4459" stroke-width="1.2"/>
+                <circle cx="14" cy="-4" r="5.5" fill="#9aa5b8" stroke="#3a4459" stroke-width="1.2"/><path d="M19-5L24-3L19-2Z" fill="#d98200"/><circle cx="15.5" cy="-5" r="1.1" fill="#1a2233"/>
+                <path class="wing" d="M-6-2C-4-20 4-26 10-24C6-14 4-7 2-1Z" fill="#7d899f" stroke="#3a4459" stroke-width="1"/>
+                <rect x="-6" y="8" width="11" height="7" rx="1" fill="#fff" stroke="#3a4459" stroke-width="1"/></g></g><g opacity="0">
+              <animateMotion dur="4.8s" repeatCount="indefinite" begin="indefinite" data-d="2.4" path="M650 250Q450 120 210 210"/>
+              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.85;1" dur="4.8s" repeatCount="indefinite" begin="indefinite" data-d="2.4"/>
+              <g transform="scale(-1 1)">
+                <path d="M-18 4C-10-6 6-8 13-3L16 0C14 7 4 10-6 9Z" fill="#9aa5b8" stroke="#3a4459" stroke-width="1.2"/>
+                <circle cx="14" cy="-4" r="5.5" fill="#9aa5b8" stroke="#3a4459" stroke-width="1.2"/><path d="M19-5L24-3L19-2Z" fill="#d98200"/><circle cx="15.5" cy="-5" r="1.1" fill="#1a2233"/>
+                <path class="wing" d="M-6-2C-4-20 4-26 10-24C6-14 4-7 2-1Z" fill="#7d899f" stroke="#3a4459" stroke-width="1"/>
+                <rect x="-6" y="8" width="11" height="7" rx="1" fill="#fff" stroke="#3a4459" stroke-width="1"/></g></g></g>
+            <g class="fx" data-i="3"><g transform="translate(338 102) scale(1.1)"><g class="walk-r"><g transform="scale(1 1)">
+              <rect x="-7" y="-60" width="14" height="9" rx="1" fill="#1a2233"/><rect x="-10.5" y="-52" width="21" height="2.5" rx="1" fill="#1a2233"/>
+              <circle cy="-43" r="7" fill="#f1d3b8" stroke="#3a4459" stroke-width="1.3"/>
+              <path d="M-6-13V0M6-13V0" stroke="#1f2738" stroke-width="5"/>
+              <path d="M-9-35H9L12-12H-12Z" fill="#2f5fb3"/><path d="M-3-35L0-24L3-35Z" fill="#fff"/><path d="M0-33V-25" stroke="#e0486a" stroke-width="1.6"/>
+              <path d="M9-32L15-20" stroke="#2f5fb3" stroke-width="4.5" stroke-linecap="round"/>
+              <rect x="-21" y="-20" width="11" height="9" rx="1.5" fill="#8a5a2e"/><path d="M-9-31L-15-18" stroke="#2f5fb3" stroke-width="4.5" stroke-linecap="round"/></g></g></g><g transform="translate(410 102) scale(1.1)"><g class="walk-l"><g transform="scale(-1 1)">
+              <rect x="-7" y="-60" width="14" height="9" rx="1" fill="#1a2233"/><rect x="-10.5" y="-52" width="21" height="2.5" rx="1" fill="#1a2233"/>
+              <circle cy="-43" r="7" fill="#f1d3b8" stroke="#3a4459" stroke-width="1.3"/>
+              <path d="M-6-13V0M6-13V0" stroke="#1f2738" stroke-width="5"/>
+              <path d="M-9-35H9L12-12H-12Z" fill="#5a46c4"/><path d="M-3-35L0-24L3-35Z" fill="#fff"/><path d="M0-33V-25" stroke="#e0486a" stroke-width="1.6"/>
+              <path d="M9-32L15-20" stroke="#5a46c4" stroke-width="4.5" stroke-linecap="round"/>
+              <rect x="-21" y="-20" width="11" height="9" rx="1.5" fill="#8a5a2e"/><path d="M-9-31L-15-18" stroke="#5a46c4" stroke-width="4.5" stroke-linecap="round"/></g></g></g>
+              <g transform="translate(348 72)"><g class="note"><rect x="0" y="0" width="13" height="9" rx="1" fill="#fff" stroke="#3a4459" stroke-width="1.2"/><path d="M0 0L6.5 5L13 0" fill="none" stroke="#3a4459" stroke-width="1"/></g></g></g>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: OVERVIEW ============ -->
+  <section class="slide" data-name="overview">
+    <h2>Four ways to talk</h2>
+    <p class="lead muted" style="margin:0 0 16px">Since the memories are separate, the processes need the kernel's help. The four classic mechanisms differ in <b>direction</b>, <b>how much data</b> they carry and <b>how far</b> they reach.</p>
+    <div class="ov-grid">
+      <div class="card ov">
+        <div class="ov-ic">🧾</div>
+        <h4>Shared memory</h4>
+        <p>Several processes access <b>the same region of memory</b> at the same time.</p>
+        <div class="tags"><span>both ways</span><span>lots of data</span><span>same machine</span></div>
+      </div>
+      <div class="card ov">
+        <div class="ov-ic">📦</div>
+        <h4>Pipes</h4>
+        <p><b>One-way</b> stream of bytes between two processes. Basically <code>stdout → stdin</code>.</p>
+        <div class="tags"><span>one way</span><span>byte stream</span><span>same machine</span></div>
+      </div>
+      <div class="card ov">
+        <div class="ov-ic">☎️</div>
+        <h4>Sockets</h4>
+        <p><b>Point-to-point</b> connection between a client and a server.</p>
+        <div class="tags"><span>both ways</span><span>byte stream</span><span>across the network</span></div>
+      </div>
+      <div class="card ov">
+        <div class="ov-ic">🔥</div>
+        <h4>Signals</h4>
+        <p><b>Asynchronous notification</b> from the kernel to a process. Interrupts it to handle the signal.</p>
+        <div class="tags"><span>one way</span><span>just a number</span><span>same machine</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SHARED MEMORY ============ -->
+  <section class="slide" data-name="shm">
+    <h2>Shared memory</h2>
+    <p class="lead muted" style="margin:0 0 14px">The kernel maps the <b>same physical page</b> into the address spaces of both processes. They may see it at <b>different virtual addresses</b>, but a write by one is immediately visible to the other.</p>
+    <div class="sh-grid">
+      <div class="card sh-card">
+        <div class="rg-head">
+          <h4>Shared counter</h4>
+          <div class="rc-btns">
+            <button class="btn" id="shReset">Reset</button>
+            <button class="btn" id="shP1">P₁: counter++</button>
+            <button class="btn" id="shP2">P₂: counter++</button>
+            <button class="btn primary" id="shBoth">Both at once</button>
+          </div>
+        </div>
+        <svg id="shSvg" viewBox="0 0 760 300" aria-label="Two virtual address spaces mapping one physical page"></svg>
+        <div class="msg" id="shMsg"></div>
+      </div>
+      <div class="sh-side">
+        <div class="card note good"><b>Fastest IPC.</b> After the setup, reading and writing are ordinary memory accesses. The kernel is not involved anymore and nothing is copied.</div>
+        <div class="card note warn"><b>But nobody keeps order.</b> If both write at the same time, updates get lost: the same <b>race condition</b> as with threads. You need a mutex or semaphore that lives in the shared memory too.</div>
+        <div class="card sh-api"><b>In C (POSIX)</b>, setting it up takes three calls:
+          <ol>
+            <li><code>shm_open("/kgu", O_CREAT | O_RDWR, 0600)</code><span>create or open the segment by name</span></li>
+            <li><code>ftruncate(fd, size)</code><span>give it a size (new segments have 0 bytes)</span></li>
+            <li><code>mmap(NULL, size, …, MAP_SHARED, fd, 0)</code><span>map it into your address space</span></li>
+          </ol>
+          <small>Clean up with <code>munmap()</code> and <code>shm_unlink("/kgu")</code>.</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: PIPES ============ -->
+  <section class="slide" data-name="pipes">
+    <h2>Pipes</h2>
+    <p class="lead muted" style="margin:0 0 14px">A pipe is a small buffer inside the kernel with two ends. One process puts bytes in at the <b>write end</b>, the other takes them out at the <b>read end</b>, in the same order. Data only flows <b>one way</b>.</p>
+    <div class="pp-grid">
+      <div class="pp-left">
+        <div class="card pc-code">
+          <div class="pc-code-h">pipe.c</div>
+          <div id="ppCode"></div>
+        </div>
+        <div class="card note good"><b>Where does the writer come from?</b> <code>fork()</code> on line 3 copies the whole process. Because <code>pipe(fd)</code> runs <b>before</b> it, the child inherits <b>both ends</b>; each side then closes the end it does not use. The next slide steps through this program.</div>
+        <div class="card note"><b>You use pipes every day:</b> in the shell, <code>ls | wc -l</code> connects the <b>stdout</b> of <code>ls</code> to the <b>stdin</b> of <code>wc</code> through a pipe.</div>
+      </div>
+      <div class="card pp-card">
+        <div class="rg-head">
+          <h4>The pipe holds 6 bytes</h4>
+          <div class="rc-btns"><button class="btn" id="ppReset">Reset</button></div>
+        </div>
+        <div class="pp-stage">
+          <div class="pp-end wr" id="ppW">
+            <h5>Writer<span class="ld-st" id="ppWs"></span></h5>
+            <div class="pp-fd">fd[1]</div>
+            <button class="btn go" id="ppWrite">write()</button>
+            <button class="btn" id="ppClose">close()</button>
+          </div>
+          <div class="pp-belt">
+            <div class="pp-pipe"><div class="pp-water"><div class="pp-track" id="ppTrack"></div></div></div>
+            <div class="pp-arrow">water flows →</div>
+          </div>
+          <div class="pp-end rd" id="ppR">
+            <h5>Reader<span class="ld-st" id="ppRs"></span></h5>
+            <div class="pp-fd">fd[0]</div>
+            <button class="btn go" id="ppRead">read()</button>
+            <div class="pp-got" id="ppGot"></div>
+          </div>
+        </div>
+        <div class="msg" id="ppMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: FORK ============ -->
+  <section class="slide" data-name="fork">
+    <h2>Where the second process comes from: <code class="h2c">fork()</code></h2>
+    <p class="lead muted" style="margin:0 0 14px">The pipe program from the last slide, now sending a number. <code>fork()</code> is a <b>photocopier for processes</b>: it copies the calling process, memory and open pipe ends included, and both copies continue <b>right after</b> the call.</p>
+    <div class="fk-grid">
+      <div class="fk-left">
+        <div class="card pc-code fk-code">
+          <div class="pc-code-h">pipe.c <span class="fk-key"><i class="pa"></i>parent <i class="ch"></i>child</span></div>
+          <div id="fkCode"></div>
+        </div>
+        <div class="card fk-ret">
+          <div class="h">fork() returns</div><div class="h">meaning</div>
+          <div><code>&gt; 0</code></div><div>you are the <b>parent</b>; the value is the child's PID</div>
+          <div><code>0</code></div><div>you are the <b>child</b></div>
+          <div><code>-1</code></div><div>error, no child was created</div>
+        </div>
+        <div class="fk-wait"><code>waitpid(pid, NULL, 0)</code> lets the parent wait until the child has finished: the <b>“join”</b> for processes.</div>
+      </div>
+      <div class="card fk-card">
+        <div class="rg-head">
+          <h4>Two copies, one pipe</h4>
+          <div class="rc-btns"><button class="btn" id="fkReset">Reset</button><button class="btn primary" id="fkStep">Step ›</button></div>
+        </div>
+        <div class="fk-stage">
+          <div class="fk-proc pa" id="fkPa">
+            <h5>Parent <span>PID 4711</span><em class="ld-st" id="fkPs"></em></h5>
+            <div class="fk-mem"><div>x</div><b id="fkPx">–</b><div>p</div><b id="fkPp">–</b><div>fd</div><b id="fkPf">–</b></div>
+          </div>
+          <div class="fk-copy" id="fkCopy">⎘</div>
+          <div class="fk-proc ch" id="fkCh">
+            <h5>Child <span>PID 4712</span></h5>
+            <div class="fk-mem"><div>x</div><b id="fkCx">–</b><div>p</div><b id="fkCp">–</b><div>fd</div><b id="fkCf">–</b></div>
+          </div>
+          <div class="fk-tap pa" id="fkTp"><span></span></div>
+          <div></div>
+          <div class="fk-tap ch" id="fkTc"><span></span></div>
+          <div class="fk-kern" id="fkKern">
+            <span class="fk-kl">kernel</span>
+            <div class="fk-pipe"><span class="fk-arrow">←</span><b id="fkPv"></b><span class="fk-arrow">←</span></div>
+          </div>
+        </div>
+        <div class="term" id="fkOut"><span class="dim">$ ./pipe</span></div>
+        <div class="msg" id="fkMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SOCKETS ============ -->
+  <section class="slide" data-name="sockets">
+    <h2>Sockets</h2>
+    <p class="lead muted" style="margin:0 0 14px">A socket is an <b>endpoint</b> of a <b>two-way connection</b>. The server waits for connections, the client connects to the server's address, on the same machine or across a network.</p>
+    <div class="sk-grid">
+      <div class="card sk-card">
+        <div class="rg-head">
+          <h4>Establishing a TCP connection</h4>
+          <div class="rc-btns"><button class="btn" id="skReset">Reset</button><button class="btn primary" id="skStep">Step ›</button></div>
+        </div>
+        <div class="sk-seq" id="skSeq">
+          <div class="sk-hd">Server <small>(web server)</small></div><div></div><div class="sk-hd">Client <small>(browser)</small></div>
+        </div>
+        <div class="msg" id="skMsg"></div>
+      </div>
+      <div class="sk-side">
+        <div class="card note"><b>Two kinds:</b><br><b>TCP/IP sockets</b> reach other machines through the network (address + port).<br><b>UNIX domain sockets</b> stay on one machine and use a file path as the address.</div>
+        <div class="card note"><b>Unlike a pipe</b>, a socket works in <b>both directions</b>, and the two processes don't need to be related by <code>fork()</code>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: TWO GENERALS ============ -->
+  <section class="slide" data-name="two-generals">
+    <h2>The Two Generals' Problem</h2>
+    <p class="lead muted" style="margin:0 0 14px">A socket feels reliable, but underneath, messages cross a network that can lose them. This classic thought experiment shows the limit: <b>over a channel that can lose messages, two sides can never be completely sure they agree.</b></p>
+    <div class="tg-grid">
+      <div class="card tg-card">
+        <div class="rg-head">
+          <h4>Attack at dawn, but only together</h4>
+          <div class="rc-btns">
+            <span class="tg-lbl">messenger lost</span>
+            <div class="seg" role="group" aria-label="Chance that a messenger is captured" id="tgSeg"><button data-p="0">0%</button><button data-p=".3" class="on">30%</button><button data-p=".6">60%</button></div>
+            <button class="btn" id="tgReset">Reset</button><button class="btn primary" id="tgSend">Send messenger</button>
+          </div>
+        </div>
+        <svg id="tgSvg" viewBox="0 0 600 210" aria-label="Two army camps on hills on either side of an enemy city in the valley; messengers must pass the city"></svg>
+        <div class="tg-know">
+          <div class="tg-gen a"><h5>General A <span class="ld-st wait">certain? no</span></h5><p id="tgKa"></p></div>
+          <div class="tg-gen b"><h5>General B <span class="ld-st wait">certain? no</span></h5><p id="tgKb"></p></div>
+        </div>
+        <div class="msg" id="tgMsg"></div>
+      </div>
+      <div class="tg-side">
+        <div class="card tg-log"><h4>Messengers</h4><ol id="tgLog"></ol></div>
+        <div class="card note"><b>Why no plan can work:</b> take any protocol and look at its <b>last</b> message. It might be lost, so its sender must act the same either way, so it was not needed. Drop it and repeat, until no messages are left. Contradiction.</div>
+        <div class="card note warn"><b>For sockets:</b> TCP cannot solve this either. ACKs, timeouts and resending make delivery <b>very likely</b>, not certain. Programs live with it: retry, and make requests safe to repeat.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SIGNALS ============ -->
+  <section class="slide" data-name="signals">
+    <h2>Signals</h2>
+    <p class="lead muted" style="margin:0 0 14px">A signal carries no data, just a <b>number</b> that says what happened. The kernel <b>interrupts</b> the process wherever it is, runs its handler, and then lets it continue. If there is no handler, the default action runs (usually: terminate).</p>
+    <div class="sg-grid">
+      <div class="sg-left">
+        <div class="card pc-code">
+          <div class="pc-code-h">worker.c</div>
+          <div id="sgCode"></div>
+        </div>
+        <div class="card sg-tbl">
+          <div class="h">signal</div><div class="h">number</div><div class="h">sent when…</div>
+          <div><code>SIGINT</code></div><div class="n">2</div><div>you press <b>Ctrl+C</b></div>
+          <div><code>SIGTERM</code></div><div class="n">15</div><div><code>kill 4711</code>: “please stop”</div>
+          <div><code>SIGKILL</code></div><div class="n">9</div><div><code>kill -9 4711</code>: “stop now”, <span class="no">can’t be caught</span></div>
+          <div><code>SIGSEGV</code></div><div class="n">11</div><div>invalid memory access</div>
+          <div><code>SIGCHLD</code></div><div class="n">17</div><div>a child process ended</div>
+        </div>
+        <a class="sg-link" href="https://man7.org/linux/man-pages/man7/signal.7.html" target="_blank" rel="noopener">All signals: man 7 signal ↗</a>
+      </div>
+      <div class="sg-right">
+      <div class="card sg-card">
+        <div class="rg-head">
+          <h4>Process 4711</h4>
+          <div class="rc-btns">
+            <button class="btn" id="sgInt">Ctrl+C <small>SIGINT</small></button>
+            <button class="btn" id="sgTerm">kill <small>SIGTERM</small></button>
+          </div>
+        </div>
+        <div class="sg-proc" id="sgProc">
+          <div class="sg-st" id="sgSt">running</div>
+          <div class="sg-row"><span>i =</span><b id="sgI">0</b></div>
+          <div class="sg-row"><span>hits =</span><b id="sgHits">0</b></div>
+        </div>
+        <div class="term" id="sgOut"></div>
+        <div class="msg" id="sgMsg">The process is busy counting. Send it a signal.</div>
+      </div>
+        <a class="sg-link" href="https://en.wikipedia.org/wiki/Phryctoria" target="_blank" rel="noopener">Greek fire beacons (Phryctoria) ↗</a>
+      </div>
+    </div>
+    <svg class="sg-hill far" id="sgFar" viewBox="0 0 300 120" aria-hidden="true"></svg>
+    <svg class="sg-hill near" id="sgNear" viewBox="0 0 340 170" aria-hidden="true"></svg>
+  </section>
+
+  <!-- ============ SLIDE: COMPARE ============ -->
+  <section class="slide" data-name="ipc-compare">
+    <h2>IPC side by side</h2>
+    <p class="lead muted" style="margin:0 0 16px">There is no “best” mechanism. Pick the one that fits the conversation.</p>
+    <div class="card cmp">
+      <div class="h"></div><div class="h">🧾 Shared memory</div><div class="h">📦 Pipe</div><div class="h">☎️ Socket</div><div class="h">🔥 Signal</div>
+      <div class="r">Direction</div><div>both</div><div>one way</div><div>both</div><div>one way</div>
+      <div class="r">Carries</div><div>any data, in place</div><div>byte stream</div><div>byte stream / messages</div><div>only a number</div>
+      <div class="r">Speed</div><div class="g">fastest (no copy)</div><div>copy through the kernel</div><div>copy through the kernel</div><div>tiny</div>
+      <div class="r">Needs your own sync?</div><div class="b">yes</div><div class="g">no, kernel blocks for you</div><div class="g">no</div><div>handler must be careful</div>
+      <div class="r">Across machines?</div><div class="b">no</div><div class="b">no</div><div class="g">yes (TCP/IP)</div><div class="b">no</div>
+      <div class="r">Typical use</div><div>large data, e.g. video frames, databases</div><div>shell pipelines, parent ↔ child</div><div>client/server, the web</div><div>Ctrl+C, “child finished”, shutdown</div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: INTERRUPT TERMS ============ -->
+  <section class="slide" data-name="interrupt-terms">
+    <h2>Interrupts: one mechanism, many names</h2>
+    <p class="lead muted" style="margin:0 0 14px">An <b>interrupt</b> (Unterbrechung) makes the CPU leave the current instruction stream: it saves its state, switches to kernel mode and jumps to a <b>handler</b>, then usually resumes where it left off. The event can come from a <b>device</b> (asynchronous) or from the <b>instruction</b> being executed (synchronous). The mechanism is the same everywhere; <b>the names are not</b>.</p>
+    <div class="it-grid">
+      <div class="it-left">
+        <div class="card it-tbl">
+          <div class="h">architecture</div><div class="h">umbrella term</div><div class="h">from a device (async)</div><div class="h">from the instruction (sync)</div>
+          <div class="a">x86 <span>Intel, AMD</span></div><div><i>none</i>: “interrupts and exceptions”</div><div><b>interrupt</b></div><div><b>exception</b>: fault, trap, abort</div>
+          <div class="a">ARM <span>AArch64</span></div><div><b>exception</b></div><div>IRQ, FIQ, SError</div><div>synchronous exception: <code>svc</code>, data abort, …</div>
+          <div class="a">RISC-V</div><div><b>trap</b></div><div><b>interrupt</b></div><div><b>exception</b></div>
+          <div class="a">MIPS</div><div><b>exception</b></div><div>interrupt (one exception code)</div><div>exception</div>
+        </div>
+        <div class="card note it-us"><b>In this course:</b> Intel's terms, as in the lecture. <b>Interrupt</b> = asynchronous, from hardware outside the CPU. <b>Exception</b> = synchronous, caused by the instruction, in three kinds: <b>fault, trap, abort</b>.</div>
+      </div>
+      <div class="card it-words">
+        <h4>Same word, different meaning</h4>
+        <dl>
+          <dt>trap</dt>
+          <dd>Intel: an exception that resumes at the <b>next</b> instruction. RISC-V: <b>any</b> interrupt or exception.</dd>
+          <dt>abort</dt>
+          <dd>Intel: <b>unrecoverable</b>, no resume. ARM “data abort”: a failed memory access, often <b>recoverable</b> (a page fault is one).</dd>
+          <dt>software interrupt</dt>
+          <dd>Hardware level: an instruction like <code>int 0x80</code> that enters the kernel on purpose; by Intel's terms it is a trap. Linux <b>softirq</b>: deferred kernel work, not an interrupt at all. Signals are also sometimes called software interrupts.</dd>
+          <dt>exception</dt>
+          <dd>CPU exception ≠ <code>throw</code> in C++, Java or Python. Those are a <b>language feature</b> that runs entirely in user space; the CPU is not involved.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: EXCEPTION KINDS ============ -->
+  <section class="slide" data-name="exception-kinds">
+    <h2>Fault, trap, abort</h2>
+    <p class="lead muted" style="margin:0 0 16px">The three kinds of exceptions differ in one question: <b>where does the program continue</b> after the handler?</p>
+    <div class="ek-grid">
+      <div class="card ek fault">
+        <h4>Fault</h4>
+        <div class="ek-sub">can be fixed (behebbar)</div>
+        <svg viewBox="0 0 260 130" class="ek-svg" id="ekFault"></svg>
+        <div class="ek-res">Continues at the <b>same</b> instruction, which runs again.</div>
+        <div class="ek-an">Saved PC = address of the <b>faulting</b> instruction. x86: <code>#PF</code> (14), <code>#DE</code> (0), <code>#GP</code> (13).</div>
+        <div class="ek-ex"><b>Example:</b> page fault. The page is on disk; the kernel loads it, then the access is repeated and succeeds.</div>
+      </div>
+      <div class="card ek trap">
+        <h4>Trap</h4>
+        <div class="ek-sub">intended interruption</div>
+        <svg viewBox="0 0 260 130" class="ek-svg" id="ekTrap"></svg>
+        <div class="ek-res">Continues at the <b>next</b> instruction.</div>
+        <div class="ek-an">Saved PC = address of the <b>next</b> instruction. x86: <code>int3</code> → <code>#BP</code> (3); system calls via <code>syscall</code> / <code>int 0x80</code> return the same way.</div>
+        <div class="ek-ex"><b>Examples:</b> breakpoint in a debugger, system call (<code>read()</code> enters the kernel with a trap).</div>
+      </div>
+      <div class="card ek abort">
+        <h4>Abort</h4>
+        <div class="ek-sub">not recoverable (nicht behebbar)</div>
+        <svg viewBox="0 0 260 130" class="ek-svg" id="ekAbort"></svg>
+        <div class="ek-res">Does <b>not</b> continue: the program (or system) is stopped.</div>
+        <div class="ek-an">No reliable saved PC: the CPU state is lost or inconsistent. x86: <code>#DF</code> double fault (8), <code>#MC</code> machine check (18).</div>
+        <div class="ek-ex"><b>Examples:</b> hardware error (machine check), double fault. The lecture lists a <b>stack overflow</b> here: the program cannot be continued, it is killed.*</div>
+      </div>
+    </div>
+    <p class="ek-fn">* Technically, on Linux a stack overflow in a user program first shows up as a page fault the kernel cannot fix; the kernel then kills the process with <code>SIGSEGV</code>.</p>
+  </section>
+
+  <!-- ============ SLIDE: INTERRUPTS INTRO ============ -->
+  <section class="slide" data-name="interrupts-intro">
+    <h2>Interrupts: why not just keep checking?</h2>
+    <p class="lead muted" style="margin:0 0 14px">A device needs the CPU: a key was pressed, a disk block has arrived. The CPU can read the device's <b>status register</b> in a loop (<b>polling</b>), or the device can raise an <b>interrupt request</b> (IRQ) line and the CPU reacts only then (<b>interrupt</b>).</p>
+    <div class="pl-grid">
+      <div class="card pl-card">
+        <div class="rg-head">
+          <div class="seg" role="group" aria-label="Mode">
+            <button data-m="poll" class="on">Polling</button>
+            <button data-m="irq">Interrupt</button>
+          </div>
+          <div class="rc-btns"><button class="btn primary" id="plRun">▶ Run</button></div>
+        </div>
+        <div class="pl-lbl">CPU time →</div>
+        <div class="pl-line" id="plLine"></div>
+        <div class="pl-key" id="plKey"></div>
+        <div class="pl-legend">
+          <span><i class="work"></i>useful work</span>
+          <span><i class="chk"></i>read status register</span>
+          <span><i class="isr"></i>handler (ISR)</span>
+        </div>
+        <div class="pl-stats" id="plStats"></div>
+      </div>
+      <div class="pl-side">
+        <div class="card note"><b>The interrupt controller</b> (APIC on x86, GIC on ARM) collects the IRQ lines of all devices and forwards one request at a time to the CPU, which checks for it between instructions.</div>
+        <div class="card note warn"><b>Polling isn't always wrong.</b> When events arrive constantly (a 100 Gbit/s network card), checking in a loop can be cheaper than being interrupted millions of times per second.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: INTERRUPT FLOW ============ -->
+  <section class="slide" data-name="interrupt-flow">
+    <h2>Handling an interrupt, step by step</h2>
+    <p class="lead muted" style="margin:0 0 14px">The CPU and the kernel save the interrupted state, dispatch to the handler through the <b>interrupt vector table</b>, and restore the state afterwards. The interrupted program does not notice.</p>
+    <div class="if-grid">
+      <div class="card if-card">
+        <div class="rg-head">
+          <h4>Pressing a key</h4>
+          <div class="rc-btns"><button class="btn" id="ifReset">Reset</button><button class="btn primary" id="ifStep">Step ›</button></div>
+        </div>
+        <svg id="ifSvg" viewBox="0 0 720 350" aria-label="Keyboard, CPU, program, stack, interrupt vector table and handler"></svg>
+        <div class="msg" id="ifMsg"></div>
+      </div>
+      <ol class="card if-list" id="ifList">
+        <li>A device raises an <b>interrupt request</b> (IRQ)</li>
+        <li>The CPU <b>finishes the current instruction</b></li>
+        <li>It <b>saves</b> the program counter and registers</li>
+        <li>It looks up the handler in the <b>interrupt vector table</b></li>
+        <li>It runs the <b>interrupt service routine</b> (ISR)</li>
+        <li>It <b>restores</b> the saved state</li>
+        <li>The program <b>continues</b> as if nothing happened</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: PRIORITIES ============ -->
+  <section class="slide" data-name="priorities">
+    <h2>Interrupts have priorities</h2>
+    <p class="lead muted" style="margin:0 0 14px">Each interrupt source has a <b>priority level</b>, managed by the interrupt controller (e.g. the APIC on x86). While an ISR runs, requests of the <b>same or lower</b> priority are masked; only a <b>higher</b> one can preempt it.</p>
+    <div class="pr-grid">
+      <div class="card pr-card">
+        <div class="rg-head">
+          <div class="rc-btns">
+            <button class="btn" id="prLow">Low: network packet</button>
+            <button class="btn" id="prHigh">High: power failure</button>
+          </div>
+          <div class="rc-btns"><button class="btn" id="prReset">Reset</button><button class="btn primary" id="prDemo">▶ Demo</button></div>
+        </div>
+        <div class="pr-lanes" id="prLanes"></div>
+        <div class="pr-now">
+          <div><span class="h">running now</span><b id="prRun">program</b></div>
+          <div><span class="h">interrupted (saved)</span><b id="prStack">–</b></div>
+          <div><span class="h">pending</span><b id="prPend">–</b></div>
+        </div>
+        <div class="msg" id="prMsg"></div>
+      </div>
+      <div class="pr-side">
+        <div class="card note"><b>Nesting:</b> a higher-priority interrupt <b>preempts</b> a running lower ISR. Its state is saved just like the program's, so there can be a whole stack of interrupted work.</div>
+        <div class="card note"><b>Lower or equal priority waits:</b> the request stays <b>pending</b> and runs as soon as the CPU drops below its level.</div>
+        <div class="card note warn"><b>Keep ISRs short.</b> While one runs, everything below it waits. Real kernels do the minimum in the ISR and postpone the rest (Linux: the “bottom half”).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: BIG PICTURE ============ -->
+  <section class="slide" data-name="big-picture">
+    <h2>The big picture</h2>
+    <p class="lead muted" style="margin:0 0 14px">Interrupts and exceptions go to the <b>kernel</b>. The kernel decides what happens next, and sometimes passes the news on to a process as a <b>signal</b>. Pick an event and follow it.</p>
+    <div class="bp-grid">
+      <div class="card bp-card">
+        <div class="bp-btns" id="bpBtns">
+          <button class="btn" data-s="ctrlc">⌨️ Ctrl+C</button>
+          <button class="btn" data-s="timer">⏱️ Timer tick</button>
+          <button class="btn" data-s="pf">📄 Page fault</button>
+          <button class="btn" data-s="segv">💥 Bad pointer</button>
+          <button class="btn" data-s="sys">⚙️ System call</button>
+        </div>
+        <svg id="bpSvg" viewBox="0 0 900 340" aria-label="Flow from hardware and instructions through the kernel to signals, scheduling or continuing"></svg>
+        <div class="msg" id="bpMsg">Choose an event above.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav">
+  <button class="btn" id="prev">← Prev</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="next">Next →</button>
+</nav>
+<span class="hint">← → to navigate · space = run / step demo</span>
+
+<script src="ipc.js"></script>
+</body>
+</html>
