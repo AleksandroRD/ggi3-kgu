@@ -11,6 +11,8 @@ const topics = [
     file: 'deadlocks.html', color: '#3a6ea5', height: 212, thickness: 42 },
   { id: 'ipc', title: 'IPC & Interrupts', subtitle: 'How processes talk, and how the CPU gets interrupted',
     file: 'ipc.html', color: '#6f58e0', height: 230, thickness: 50 },
+  { id: 'memory', title: 'Allocation Strategies', subtitle: 'Bump, First, Next, Best, Worst Fit, the buddy system and SLUB',
+    file: 'memory.html', color: '#b8457a', height: 218, thickness: 46 },
 ];
 
 const MIN_ROWS = 3;
@@ -61,8 +63,80 @@ function layout() {
       buttons.slice(r * n, r * n + n).forEach(b => row.appendChild(b));
       shelf.appendChild(row);
     }
+    // the bottom shelf is a closed cupboard (unless presentation books need it), the shelf above it
+    // holds plain books: decoration only, no title, not clickable
+    const all = [...shelf.children], last = all[all.length - 1];
+    if (!last.children.length) makeCupboard(last);
+    else fillDecor(last, inner, 1);
+    if (all.length > 1) fillDecor(all[all.length - 2], inner, 0);
   }
   fitShelf();
+}
+
+/* ---------- decoration books (muted colours and no title, so they never look like a presentation) ---------- */
+const DECOR_COLORS = ['#a8432f', '#2e7a72', '#7b3f6e', '#c58a1c', '#35609e', '#5d8a35', '#9c2f45', '#4b4f9a', '#c4643a', '#1f8a6a',
+  '#6d4c9c', '#8f7a22', '#2c4a6e', '#b0546f', '#3d7f9e', '#7a5232'];
+function makeCupboard(row) {
+  row.classList.add('cupboard');
+  row.innerHTML = '<div class="door l"><i class="knob"></i></div><div class="door r"><i class="knob"></i></div>';
+}
+function rng(seed) {   // small deterministic random generator, so the books stay the same on every resize
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+function decorBook(r, opt = {}) {
+  const d = document.createElement('div');
+  const t = opt.t || Math.round(22 + r() * 22), h = opt.h || Math.round(170 + r() * 75);
+  d.className = 'deco' + (r() < .5 ? ' b2' : '') + (opt.lean ? ' lean' : '');
+  d.style.setProperty('--c', DECOR_COLORS[Math.floor(r() * DECOR_COLORS.length)]);
+  d.style.setProperty('--t', t + 'px');
+  d.style.setProperty('--h', h + 'px');
+  d.w = t + 7 + (opt.lean ? Math.round(h * .12) : 0);   // room it takes on the shelf (with the gap)
+  return d;
+}
+function decorStack(r) {   // a few books lying on top of each other
+  const s = document.createElement('div');
+  s.className = 'deco-stack';
+  let w = 0;
+  for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) {
+    const b = document.createElement('div');
+    const len = Math.round(110 + r() * 40), th = Math.round(20 + r() * 14);
+    b.className = 'deco lie';
+    b.style.setProperty('--c', DECOR_COLORS[Math.floor(r() * DECOR_COLORS.length)]);
+    b.style.setProperty('--len', len + 'px');
+    b.style.setProperty('--th', th + 'px');
+    b.style.setProperty('--dx', Math.round((r() - .5) * 16) + 'px');
+    s.prepend(b);
+    w = Math.max(w, len + 16);
+  }
+  s.w = w + 7;
+  return s;
+}
+function fillDecor(row, inner, which) {
+  const r = rng(which * 7919 + 17);
+  // unscaled widths of the presentation books already on this shelf
+  const usedPx = [...row.children].reduce((a, b) => a + parseFloat(b.style.getPropertyValue('--t')) + 7, 0);
+  let free = inner - usedPx - 24;
+  // clusters of books with empty space between them, like a real shelf
+  const plans = which === 0 ? [{ f: .45 }, { f: .21, stack: true }, { f: .3, lean: true }] : [{ f: .22, stack: true }, { f: .38 }];
+  const startFree = free;
+  plans.forEach(p => {
+    let budget = Math.min(free, startFree * p.f);
+    const group = [];
+    const add = el => { if (el.w <= budget) { group.push(el); budget -= el.w; free -= el.w; return true; } return false; };
+    if (p.stack) add(decorStack(r));
+    else {
+      // the leaning book closes the cluster, so keep its room free first
+      const lean = p.lean ? decorBook(r, { lean: true, h: Math.round(190 + r() * 40) }) : null;
+      if (lean) budget -= lean.w;
+      let tries = 0;
+      while (budget > 30 && tries++ < 40) if (!add(decorBook(r))) break;
+      if (lean && group.length) { budget += lean.w; add(lean); }
+    }
+    if (!group.length) return;
+    group[0].classList.add('gap');   // margin-left:auto spreads the clusters along the shelf
+    group.forEach(el => row.appendChild(el));
+  });
 }
 
 /* shrink the shelf (rows and books) so the whole library fits the screen without scrolling */
@@ -432,7 +506,29 @@ async function qrCloseIt() {
   qrBtn.focus();
 }
 qrBtn.addEventListener('click', qrOpen);
-qrPop.addEventListener('click', qrCloseIt);   // a click anywhere (the Close button too) puts it back on the wall
+// a click anywhere (the Close button too) puts it back on the wall, except on the link row or while selecting text
+qrPop.addEventListener('click', e => {
+  if (e.target.closest('#qrRow')) return;
+  if (String(getSelection()).trim()) return;
+  qrCloseIt();
+});
+// copy the link: the clipboard API needs https (or localhost), so fall back to a selection + execCommand
+const qrUrl = $('qrUrl'), qrCopy = $('qrCopy');
+let qrCopyT = 0;
+qrCopy.addEventListener('click', async () => {
+  const text = qrUrl.textContent.trim();
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    const sel = getSelection(), r = document.createRange();
+    r.selectNodeContents(qrUrl); sel.removeAllRanges(); sel.addRange(r);
+    try { ok = document.execCommand('copy'); } catch (e) {}
+  }
+  qrCopy.textContent = ok ? 'Copied ✓' : 'Press Ctrl+C';
+  qrCopy.classList.toggle('ok', ok);
+  clearTimeout(qrCopyT);
+  qrCopyT = setTimeout(() => { qrCopy.textContent = 'Copy link'; qrCopy.classList.remove('ok'); }, 1800);
+});
 // Escape closes the QR code first (capture phase, before the book's own Escape handling)
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && !qrPop.hidden) { e.stopImmediatePropagation(); qrCloseIt(); }

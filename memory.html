@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allocation Strategies — Interactive Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="memory.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="chip"></div>Allocation Strategies</div>
+  <div class="counter" id="counter">1 / 10</div>
+</header>
+
+<main>
+  <!-- ============ SLIDE: INTRO ============ -->
+  <section class="slide" data-name="intro">
+    <div class="in-grid">
+      <div>
+        <h2>Allocation strategies</h2>
+        <p class="lead">A program asks for memory, gets a block, and later gives it back. After a while the free memory is no longer one big piece: it is split into <b>gaps</b> <span class="muted">(Lücken)</span> between the blocks in use.</p>
+        <div class="card def">
+          <b>Allocation strategy</b>
+          <span>The rule the allocator uses to pick <em class="hl">which free gap</em> a new request is placed in. The block goes to the start of that gap, and the rest stays free as a smaller gap. Every strategy gives a different answer, and the choice decides how badly the memory gets chopped up later.</span>
+        </div>
+      </div>
+      <div class="card in-demo">
+        <div class="in-head">
+          <span>64 KiB, 3 blocks in use</span>
+          <div class="seg" id="inSeg" role="group" aria-label="Request size">
+            <button data-n="3">3 KiB</button><button data-n="6" class="on">6 KiB</button><button data-n="12">12 KiB</button><button data-n="18">18 KiB</button>
+          </div>
+        </div>
+        <div class="lanes" id="inLanes"></div>
+        <div class="in-cap" id="inCap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: BUMP ALLOCATOR ============ -->
+  <section class="slide" data-name="bump">
+    <h2>The simplest allocator: bump</h2>
+    <div class="bm-grid">
+      <div class="bm-left">
+        <p class="lead" style="margin:0">Keep one pointer <code>top</code> to the first free byte. To allocate, hand out <code>top</code> and move it forward. That is all.</p>
+        <pre class="code"><span class="k">void</span> *alloc(size_t n) {
+  <span class="k">if</span> (top + n &gt; end) <span class="k">return</span> NULL;
+  <span class="k">void</span> *p = top;
+  top += n;        <span class="c">// "bump" the pointer</span>
+  <span class="k">return</span> p;
+}
+<span class="k">void</span> reset(<span class="k">void</span>) { top = start; }  <span class="c">// frees everything</span></pre>
+        <ul class="pc">
+          <li class="p"><b>As fast as it gets:</b> one comparison and one addition. No list, no search, and no gaps between blocks.</li>
+          <li class="c"><b>Single blocks cannot be freed.</b> A freed block stays dead until everything is reset at once.</li>
+        </ul>
+        <div class="card note"><b>Used where everything dies together:</b> arena allocators (all objects of one request or one compiler pass), per-frame memory in games, and the young generation of Java and .NET, where the garbage collector empties the whole area at once.</div>
+      </div>
+      <div class="card ex-card" style="--c:var(--accent)">
+        <div class="ex-head">
+          <form class="pg-form" id="bmForm">
+            <label for="bmIn">alloc(</label>
+            <input id="bmIn" type="number" min="1" max="64" value="6" inputmode="numeric">
+            <span class="muted">KiB )</span>
+            <button class="btn primary" type="submit">Allocate</button>
+          </form>
+          <div class="rc-btns"><button class="btn" id="bmReset">reset()</button></div>
+        </div>
+        <div class="bm-bar-wrap">
+          <div class="mb bm-bar" id="bmBar"></div>
+          <div class="bm-scale"><span>0</span><span>16</span><span>32</span><span>48</span><span>64 KiB</span></div>
+        </div>
+        <div class="bm-stats" id="bmStats"></div>
+        <div class="legend bm-legend"><span><i class="lg bm-u"></i>in use</span><span><i class="lg bm-d"></i>freed, but still lost</span><span><i class="lg free"></i>free (after <code>top</code>)</span></div>
+        <div class="msg" id="bmMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: STRATEGIES ============ -->
+  <section class="slide" data-name="strategies">
+    <h2>Four strategies to pick a gap</h2>
+    <p class="lead muted" style="margin:0 0 16px">The free gaps are kept in a list, sorted by address. The strategies only differ in <b>which</b> fitting gap they take.</p>
+    <div class="st-grid">
+      <div class="card st" style="--c:var(--c-first)">
+        <h4>First Fit</h4>
+        <div class="st-rule">The <b>first</b> gap from the start of memory that is big enough.</div>
+        <div class="st-speed fast">fast · simple</div>
+        <ul class="pc">
+          <li class="p">Stops at the first match.</li>
+          <li class="c">Many small leftover gaps, <b>above all at the start</b> of memory. Every later search has to walk past them.</li>
+        </ul>
+      </div>
+      <div class="card st" style="--c:var(--c-next)">
+        <h4>Next Fit</h4>
+        <div class="st-rule">Like First Fit, but the search <b>continues where the last one stopped</b>, and wraps around at the end.</div>
+        <div class="st-speed fast">fast · simple</div>
+        <ul class="pc">
+          <li class="p">Does not rescan the crowded start every time.</li>
+          <li class="c">Same small gaps as First Fit, but <b>spread over the whole memory</b>, so the big gap at the end gets used up too.</li>
+        </ul>
+      </div>
+      <div class="card st" style="--c:var(--c-best)">
+        <h4>Best Fit</h4>
+        <div class="st-rule">The <b>smallest</b> gap that is still big enough.</div>
+        <div class="st-speed slow">slow · checks every gap</div>
+        <ul class="pc">
+          <li class="p">Large gaps stay free for large requests.</li>
+          <li class="c">Leaves <b>many tiny gaps</b> that are too small for anything (external fragmentation).</li>
+        </ul>
+      </div>
+      <div class="card st" style="--c:var(--c-worst)">
+        <h4>Worst Fit</h4>
+        <div class="st-rule">The <b>largest</b> gap there is.</div>
+        <div class="st-speed slow">slow · checks every gap</div>
+        <ul class="pc">
+          <li class="p">What is left over stays as big as possible, so it is still useful.</li>
+          <li class="c">The big gaps are cut up first, so a <b>very large request can fail early</b>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card note st-foot"><b>Why “slow”?</b> First and Next Fit can stop at the first gap that fits. Best and Worst Fit only know the answer after looking at <b>every</b> gap (unless the list is kept sorted by size, which costs time on every allocation and free).</div>
+  </section>
+
+  <!-- ============ SLIDE: FRAGMENTATION ============ -->
+  <section class="slide" data-name="fragmentation">
+    <h2>Fragmentation: free, but not usable</h2>
+    <p class="lead muted" style="margin:0 0 16px">Every allocator wastes some memory. Where the waste sits depends on whether blocks have <b>any size</b> or only <b>fixed sizes</b>.</p>
+    <div class="fg-grid">
+      <div class="card fg" style="--c:var(--c-worst)">
+        <div class="fg-tag">between the blocks</div>
+        <h4>External fragmentation</h4>
+        <div class="fg-demo">
+          <div class="fg-bar" id="fgBar"></div>
+          <div class="fg-req" id="fgReq"></div>
+          <div class="fg-ctl"><span class="fg-cap" id="fgCap"></span><button class="btn" id="fgBtn">Compact ›</button></div>
+        </div>
+        <p>Enough memory is free <b>in total</b>, but it is split into gaps that are each too small for the request.</p>
+        <ul class="fg-ul">
+          <li><b>Where:</b> blocks of any size, so First, Next, Best and Worst Fit.</li>
+          <li><b>Fix:</b> compaction, i.e. moving the blocks together. That is expensive, and only possible if programs can be moved (relocation).</li>
+        </ul>
+      </div>
+      <div class="card fg" style="--c:var(--accent)">
+        <div class="fg-tag">inside the blocks</div>
+        <h4>Internal fragmentation</h4>
+        <div class="fg-demo">
+          <div class="fg-int">
+            <div><span class="fg-l">5 KiB → 8 KiB</span><div class="fg-blk" style="--w:50%"><b style="width:62.5%">5</b><i>3 wasted</i></div></div>
+            <div><span class="fg-l">9 KiB → 16 KiB</span><div class="fg-blk" style="--w:100%"><b style="width:56.25%">9</b><i>7 wasted</i></div></div>
+            <div><span class="fg-l">3 KiB → 4 KiB</span><div class="fg-blk" style="--w:25%"><b style="width:75%">3</b><i>1</i></div></div>
+          </div>
+        </div>
+        <p>A process gets a <b>bigger block</b> than it asked for. The rest of the block is allocated, so nobody else can use it.</p>
+        <ul class="fg-ul">
+          <li><b>Where:</b> fixed block sizes. The buddy system rounds up to 2<sup>k</sup> (up to almost half of the block is lost), as do pages and the SLUB size classes.</li>
+          <li><b>Upside:</b> fixed sizes are fast to manage and leave no unusable gaps between blocks.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card note fg-foot"><b>Rule of thumb:</b> variable block sizes lead to <b>external</b> fragmentation, fixed block sizes lead to <b>internal</b> fragmentation.</div>
+  </section>
+
+  <!-- ============ SLIDE: EXAMPLE ============ -->
+  <section class="slide" data-name="example">
+    <h2>Example: one request sequence, four strategies</h2>
+    <p class="lead muted" style="margin:0 0 12px">The memory below is 64 KiB, the dark blocks are already in use. These blocks are requested one after another:
+      <span class="req-chips" id="exChips"></span></p>
+    <div class="card ex-card">
+      <div class="ex-head">
+        <div class="legend"><span><i class="lg pre"></i>in use before</span><span><i class="lg free"></i>free (1 cell = 4 KiB)</span><span><i class="lg al"></i>new block (in the colour of its strategy)</span></div>
+        <div class="rc-btns"><button class="btn" id="exReset">Reset</button><button class="btn primary" id="exStep">Step ›</button></div>
+      </div>
+      <div class="lanes big" id="exLanes"></div>
+      <div class="msg" id="exMsg"></div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: PLAYGROUND ============ -->
+  <section class="slide" data-name="playground">
+    <h2>Try it yourself</h2>
+    <p class="lead muted" style="margin:0 0 12px">Type a size and press <b>Enter</b>: all four strategies get the same request. <b>Click a block</b> to free it again (in all four rows). Watch the gaps that are left.</p>
+    <div class="card ex-card">
+      <div class="ex-head">
+        <form class="pg-form" id="pgForm">
+          <label for="pgIn">Request</label>
+          <input id="pgIn" type="number" min="1" max="64" value="4" inputmode="numeric">
+          <span class="muted">KiB</span>
+          <button class="btn primary" type="submit">Allocate</button>
+        </form>
+        <div class="rc-btns">
+          <span class="muted pg-pre-l">Presets:</span>
+          <button class="btn" data-pre="3 5 11 2 9">Lecture</button>
+          <button class="btn" data-pre="3 3 16">Worst Fit fails</button>
+          <button class="btn" data-pre="3 5 11 2 9 8">Best Fit fails</button>
+          <button class="btn" id="pgReset">Reset</button>
+        </div>
+      </div>
+      <div class="lanes big" id="pgLanes"></div>
+      <div class="msg" id="pgMsg"></div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: REAL SYSTEMS ============ -->
+  <section class="slide" data-name="real">
+    <h2>Why real systems do not use them like this</h2>
+    <div class="rs-grid">
+      <div class="rs-left">
+        <p class="lead" style="margin:0 0 4px">First, Next, Best and Worst Fit need to know <b>where the gaps are</b>. That is a linked list of gaps or a <b>bitmap</b>: one bit per allocation unit, 0 = free, 1 = in use.</p>
+        <div class="card rs-bits">
+          <div class="rs-mem" id="rsMem"></div>
+          <div class="rs-bmp" id="rsBmp"></div>
+          <div class="rs-cap muted">To find a gap of <i>k</i> units, search the bitmap for <i>k</i> zeros in a row.</div>
+        </div>
+        <ul class="rs-ul">
+          <li><b>Slow search.</b> Every allocation walks the list or scans the bitmap: the time grows with the memory. Best and Worst Fit even have to look at <b>every</b> gap.</li>
+          <li><b>Fragmentation.</b> A system that runs for months keeps splitting gaps, until big requests fail.</li>
+          <li><b>Many CPUs.</b> One shared list or bitmap needs one lock, so all cores wait for each other.</li>
+        </ul>
+      </div>
+      <div class="card rs-calc">
+        <h4>How big is the bitmap?</h4>
+        <div class="rs-row"><span>Address space</span>
+          <div class="seg" id="rsAs"><button data-v="32">32-bit</button><button data-v="48" class="on">48-bit</button><button data-v="64">64-bit</button></div></div>
+        <div class="rs-row"><span>Allocation unit</span>
+          <div class="seg" id="rsUnit"><button data-v="3">8 B</button><button data-v="6">64 B</button><button data-v="12" class="on">4 KiB</button></div></div>
+        <div class="rs-out" id="rsOut"></div>
+        <div class="rs-cmp" id="rsCmp"></div>
+      </div>
+    </div>
+    <div class="card note rs-foot"><b>What is used instead:</b> blocks of <b>fixed sizes</b>. A free list per size finds a block in <b>constant time</b>, without any search: the <b>buddy system</b> for pages, <b>slab caches</b> for kernel objects, and size classes in <code>malloc</code> (glibc, jemalloc, tcmalloc). Inside one size class, the old strategies still show up in a small way.</div>
+  </section>
+
+  <!-- ============ SLIDE: BUDDY IDEA ============ -->
+  <section class="slide" data-name="buddy">
+    <h2>The buddy system</h2>
+    <div class="bd-grid">
+      <div class="bd-left">
+        <ul class="bl">
+          <li>Memory is only handed out in blocks of size <b>2<sup>k</sup></b>. A request is <b>rounded up</b> to the next power of two.</li>
+          <li>If no free block of that size exists, a bigger one is <b>split in half</b>. The two halves are <b>buddies</b>. Repeat until the size fits.</li>
+          <li>Free blocks are kept in one <b>free list per size</b>. The splits form a <b>binary tree</b>.</li>
+          <li>When a block is freed, check its buddy. If the buddy is free too, <b>merge</b> both into the bigger block, and repeat one level up.</li>
+        </ul>
+        <div class="card note"><b>Finding the buddy is cheap:</b> a block of size <i>s</i> at address <i>a</i> has its buddy at <code>a XOR s</code>. 8 MB at 0 ↔ 8 MB at 8. 16 MB at 16 ↔ 16 MB at 0.</div>
+      </div>
+      <div class="card bd-card">
+        <div class="ex-head">
+          <h4>64 MB memory, a process asks for 6 MB</h4>
+          <div class="rc-btns"><button class="btn" id="bdReset">Reset</button><button class="btn primary" id="bdStep">Step ›</button></div>
+        </div>
+        <svg id="bdSvg" class="btree" viewBox="0 0 760 300" aria-label="Buddy tree of 64 MB being split down to an 8 MB block"></svg>
+        <div class="msg" id="bdMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: BUDDY PLAYGROUND ============ -->
+  <section class="slide" data-name="buddy-play">
+    <h2>Buddy system: try it yourself</h2>
+    <p class="lead muted" style="margin:0 0 12px">64 KiB, smallest block 4 KiB. Allocate a few blocks, then <b>click a red block</b> to free it and watch the buddies merge.</p>
+    <div class="bp-grid">
+      <div class="card bd-card">
+        <div class="ex-head">
+          <form class="pg-form" id="bpForm">
+            <label for="bpIn">Request</label>
+            <input id="bpIn" type="number" min="1" max="64" value="5" inputmode="numeric">
+            <span class="muted">KiB</span>
+            <button class="btn primary" type="submit">Allocate</button>
+          </form>
+          <div class="rc-btns"><button class="btn" id="bpReset">Reset</button></div>
+        </div>
+        <svg id="bpSvg" class="btree" viewBox="0 0 760 300" aria-label="Buddy tree of 64 KiB"></svg>
+        <div class="msg" id="bpMsg"></div>
+      </div>
+      <div class="bp-side">
+        <div class="card fl">
+          <div class="fl-h">Free lists</div>
+          <div id="bpFree"></div>
+        </div>
+        <div class="card fl">
+          <div class="fl-h">Usage</div>
+          <div id="bpStats"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: LINUX (buddy + SLUB) ============ -->
+  <section class="slide" data-name="linux">
+    <h2>In Linux: buddy allocator + SLUB</h2>
+    <p class="lead muted" style="margin:0 0 12px">The kernel uses two allocators on top of each other. The buddy system hands out <b>whole pages</b>. Most kernel objects are much smaller than a page, so the <b>SLUB</b> allocator cuts pages into small objects.</p>
+    <div class="lx-grid">
+      <div class="lx-stack">
+        <div class="card lx-l" style="--c:var(--violet)">
+          <div class="lx-t">Kernel code</div>
+          <div><code>kmalloc(40, GFP_KERNEL)</code> · <code>kmem_cache_alloc(dentry_cache)</code></div>
+        </div>
+        <div class="lx-arr">↓ small objects (up to 8 KiB)</div>
+        <div class="card lx-l" style="--c:var(--accent)">
+          <div class="lx-t">SLUB: the slab allocator</div>
+          <ul class="lx-ul">
+            <li>One <b>cache</b> per object type (<code>task_struct</code>, <code>dentry</code>, <code>inode</code>, …) and size classes for <code>kmalloc</code>: kmalloc-8, -16, -32, -64, … -8k.</li>
+            <li>A <b>slab</b> is one or more pages, cut into objects of <b>the same size</b>. Free objects are linked in a <b>free list</b>, and each free object stores the pointer to the next one.</li>
+            <li>Every CPU has its own active slab, so most allocations need no lock.</li>
+          </ul>
+        </div>
+        <div class="lx-arr">↓ needs a new slab: <code>alloc_pages(order)</code> · large <code>kmalloc</code> goes here directly</div>
+        <div class="card lx-l" style="--c:var(--teal)">
+          <div class="lx-t">Buddy allocator</div>
+          <ul class="lx-ul">
+            <li>Works in <b>pages</b> of 4 KiB. Block sizes are 2<sup>order</sup> pages, order 0 – 10, so 4 KiB to <b>4 MiB</b>: eleven free lists.</li>
+            <li>One buddy system per memory zone (DMA, DMA32, Normal). <code>cat /proc/buddyinfo</code> shows the free blocks of each order.</li>
+          </ul>
+        </div>
+        <div class="lx-foot muted">SLUB has been the default since Linux 2.6.23 (2007). Since 6.8 it is the only slab allocator: the older SLOB and SLAB were removed. <code>slabtop</code> shows the caches live.</div>
+      </div>
+      <div class="card bd-card lx-demo">
+        <div class="ex-head">
+          <form class="pg-form" id="lxForm">
+            <label for="lxIn">kmalloc(</label>
+            <input id="lxIn" type="number" min="1" max="100000" value="40" inputmode="numeric">
+            <span class="muted">bytes )</span>
+            <button class="btn primary" type="submit">Allocate</button>
+          </form>
+          <div class="rc-btns">
+            <button class="btn" data-lx="40">40</button><button class="btn" data-lx="200">200</button><button class="btn" data-lx="700">700</button><button class="btn" data-lx="20000">20000</button>
+            <button class="btn" id="lxReset">Reset</button>
+          </div>
+        </div>
+        <div class="lx-caches" id="lxCaches"></div>
+        <div class="lx-slabs" id="lxSlabs"></div>
+        <div class="lx-bud" id="lxBud"></div>
+        <div class="msg" id="lxMsg"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav">
+  <button class="btn" id="prev">← Prev</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="next">Next →</button>
+</nav>
+<span class="hint">← → to navigate · space = step demo</span>
+
+<script src="memory.js"></script>
+</body>
+</html>

@@ -67,6 +67,40 @@ body{position:relative;display:flex;flex-direction:column}
   max-height:calc(100% - 80px * var(--k, 1));overflow:hidden;   /* long titles wrap onto a second line */
 }
 
+/* ---------- decoration books on the bottom shelves: muted, untitled, not clickable ---------- */
+.deco{position:relative;flex:none;pointer-events:none;
+  width:calc(var(--t) * var(--k, 1));height:calc(var(--h) * var(--k, 1));
+  background:var(--c);border-radius:2px 2px 1px 1px;
+  box-shadow:inset 2px 0 0 rgba(255,255,255,.12), inset -4px 0 7px rgba(0,0,0,.25)}
+.deco::before,.deco::after{content:"";position:absolute;left:0;right:0;height:2px;background:rgba(0,0,0,.22)}
+.deco::before{top:calc(12px * var(--k, 1))}
+.deco::after{bottom:calc(12px * var(--k, 1))}
+.deco.b2::before{top:26%;height:calc(14px * var(--k, 1));background:rgba(0,0,0,.14)}
+.deco.gap,.deco-stack.gap{margin-left:auto}
+.row > .gap:first-child{margin-left:0}
+.deco.lean{transform-origin:100% 100%;transform:rotate(-10deg);margin-left:calc(var(--h) * var(--k, 1) * .12)}
+.deco-stack{flex:none;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.deco.lie{width:calc(var(--len) * var(--k, 1));height:calc(var(--th) * var(--k, 1));translate:var(--dx) 0;
+  border-radius:1px 2px 2px 1px;box-shadow:inset 0 2px 0 rgba(255,255,255,.12), inset 0 -4px 6px rgba(0,0,0,.25)}
+.deco.lie::before,.deco.lie::after{top:0;bottom:0;height:auto;width:2px}
+.deco.lie::before{left:calc(12px * var(--k, 1));right:auto}
+.deco.lie::after{right:calc(12px * var(--k, 1));left:auto}
+
+/* ---------- the bottom shelf: a closed cupboard with two doors ---------- */
+.row.cupboard{padding:0;gap:0;align-items:stretch;background:var(--wood-dark);box-shadow:none}
+.door{position:relative;flex:1;margin:6px 3px 0;border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,rgba(0,0,0,.08),transparent 30%,transparent 70%,rgba(0,0,0,.1)),var(--wood);
+  box-shadow:inset 0 0 0 2px rgba(40,22,5,.25)}
+.door.l{margin-left:6px}
+.door.r{margin-right:6px}
+.door::before{content:"";position:absolute;inset:calc(22px * var(--k, 1)) calc(22px * var(--k, 1));border-radius:3px;
+  background:linear-gradient(90deg,rgba(255,255,255,.05),transparent),var(--wood-light);
+  box-shadow:inset 3px 3px 6px rgba(40,22,5,.35),inset -2px -2px 4px rgba(255,235,200,.25)}
+.knob{position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#f2d48a,#b8862f 60%,#7a5518);box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.door.l .knob{right:calc(8px * var(--k, 1))}
+.door.r .knob{left:calc(8px * var(--k, 1))}
+
 /* ---------- room decoration ---------- */
 .room{position:absolute;inset:0;pointer-events:none;overflow:hidden;
   /* --side: space beside the 980px bookcase (used only in left:, so % = room width); sizes use vw so they also work in top: */
@@ -128,7 +162,12 @@ body{position:relative;display:flex;flex-direction:column}
 .qr-card{background:#fffdf8;border:14px solid #2f2a26;border-radius:8px;padding:min(4vh,32px);box-shadow:0 30px 80px rgba(0,0,0,.45);
   display:flex;flex-direction:column;align-items:center;gap:14px}
 .qr-big{display:block;width:min(70vh,80vw);height:auto}
-.qr-url{font-family:'JetBrains Mono',monospace;font-size:clamp(16px,2.6vh,26px);color:#1a2233;font-weight:500}
+.qr-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;cursor:auto;max-width:100%}
+.qr-url{font-family:'JetBrains Mono',monospace;font-size:clamp(16px,2.6vh,26px);color:#1a2233;font-weight:500;
+  user-select:all;-webkit-user-select:all;cursor:text;padding:4px 10px;border-radius:7px;border:1px dashed #d0d0cc;background:#fff}
+.qr-copy{font-family:'Space Grotesk',sans-serif;font-size:14px;padding:7px 14px;border-radius:9px;border:1px solid #d98200;background:#d98200;color:#fff;font-weight:600;cursor:pointer;min-width:96px}
+.qr-copy:hover{filter:brightness(1.06)}
+.qr-copy.ok{background:#0f9d8f;border-color:#0f9d8f}
 .qr-close{font:inherit;font-family:'Space Grotesk',sans-serif;font-size:15px;padding:8px 18px;border-radius:9px;border:1px solid #d0d0cc;background:#f4f4f2;cursor:pointer}
 .qr-close:hover{border-color:#d98200}
 
