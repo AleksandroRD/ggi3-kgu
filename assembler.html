@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembler — Interactive Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assembler.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="chip"></div>Assembler</div>
+  <div class="counter" id="counter">1 / 12</div>
+</header>
+
+<main>
+  <!-- ============ SLIDE: INTRO ============ -->
+  <section class="slide" data-name="intro">
+    <div class="in-grid">
+      <div>
+        <h2>Talking to the CPU<br>without a translator</h2>
+        <p class="lead">A C compiler turns every line into a handful of <b>machine instructions</b>. Assembler is that same instructions, but written as plain text: one line, one instruction.</p>
+        <div class="card def">
+          <b>Assembler (x86-64, NASM syntax)</b>
+          <span>A tiny step per line: <em class="hl">move</em> a value, <em class="hl">add</em> two values, <em class="hl">compare</em>, <em class="hl">jump</em>. The CPU works on a few fast <b>registers</b> and on <b>memory</b>. There are no variables, no <code>if</code> and no <code>for</code>: everything is built from these steps.</span>
+        </div>
+        <p class="lead muted in-note">The order is always <code>instruction target, source</code>: <code>mov rax, 5</code> means <b>rax = 5</b>.</p>
+      </div>
+      <div class="card in-demo">
+        <div class="in-head">
+          <span>One line of C …</span>
+        </div>
+        <pre class="code c-src"><span class="k">long</span> x = 6, y;
+y = x * x + 1;</pre>
+        <div class="in-head" style="margin-top:14px"><span>… becomes four instructions. Press Step.</span></div>
+        <div class="sim" id="inSim"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: REGISTERS ============ -->
+  <section class="slide" data-name="registers">
+    <h2>Registers: the CPU's own variables</h2>
+    <p class="lead muted" style="margin:0 0 14px">x86-64 has <b>16 general-purpose registers</b> of 64 bits each. They are much faster than memory, so values are loaded into registers, worked on, and written back. <b>Click a register</b> to see its role and its smaller parts.</p>
+    <div class="rg-grid">
+      <div class="card rg-card">
+        <div class="rg-tiles" id="rgTiles"></div>
+        <div class="rg-special">
+          <div><code>rip</code> instruction pointer: the address of the next instruction. Jumps change it.</div>
+          <div><code>rflags</code> status bits (ZF, SF, CF, OF) set by <code>cmp</code>, <code>add</code>, <code>sub</code> …, read by conditional jumps.</div>
+        </div>
+      </div>
+      <div class="card rg-sub">
+        <div class="rg-role" id="rgRole"></div>
+        <div class="rg-bytes" id="rgBytes"></div>
+        <div class="rg-names" id="rgNames"></div>
+        <div class="rg-ops">
+          <form class="pg-form" id="rgForm">
+            <label for="rgIn">value</label>
+            <input id="rgIn" type="text" value="0xFF" spellcheck="false" autocomplete="off">
+          </form>
+          <div class="rc-btns" id="rgBtns"></div>
+        </div>
+        <div class="msg" id="rgMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SECTIONS ============ -->
+  <section class="slide" data-name="sections">
+    <h2>Sections: where things live</h2>
+    <div class="se-grid">
+      <div class="se-left">
+        <p class="lead" style="margin:0">A program is split into <b>sections</b>. Each one becomes its own area in memory when the program is loaded. <b>Point at a section</b> to see where it ends up.</p>
+        <div class="se-src" id="seSrc">
+          <div class="se-blk" data-s="data"><pre class="code"><span class="dr">SECTION .data</span>          <span class="c">; initialised data</span>
+    N        <span class="dr">dq</span> <span class="n">5</span>
+    msg      <span class="dr">db</span> <span class="s">"Hi"</span>, <span class="n">10</span></pre></div>
+          <div class="se-blk" data-s="bss"><pre class="code"><span class="dr">SECTION .bss</span>           <span class="c">; uninitialised data</span>
+    buffer   <span class="dr">resb</span> <span class="n">64</span>
+    count    <span class="dr">resq</span> <span class="n">1</span></pre></div>
+          <div class="se-blk" data-s="text"><pre class="code"><span class="dr">SECTION .text</span>          <span class="c">; the instructions</span>
+<span class="dr">global</span> main
+<span class="lb">main</span>:
+    <span class="k">mov</span> <span class="r">rax</span>, <span class="sz">qword</span>[N]
+    <span class="c">; …</span></pre></div>
+        </div>
+        <table class="se-tab">
+          <tr><th>define (.data)</th><th>reserve (.bss)</th><th>size</th></tr>
+          <tr><td><code>db</code></td><td><code>resb</code></td><td>1 byte</td></tr>
+          <tr><td><code>dw</code></td><td><code>resw</code></td><td>2 bytes (word)</td></tr>
+          <tr><td><code>dd</code></td><td><code>resd</code></td><td>4 bytes (double word, C <code>int</code>)</td></tr>
+          <tr><td><code>dq</code></td><td><code>resq</code></td><td>8 bytes (quad word, C <code>long</code>, pointer)</td></tr>
+        </table>
+      </div>
+      <div class="se-right">
+        <div class="card se-mem" id="seMem">
+          <div class="se-hi">high addresses</div>
+          <div class="se-r stack" data-s="stack"><b>Stack</b><span>local variables, return addresses</span><i>↓ grows down</i></div>
+          <div class="se-r gap"><span>free</span></div>
+          <div class="se-r heap" data-s="heap"><i>↑ grows up</i><b>Heap</b><span><code>malloc</code></span></div>
+          <div class="se-r bss" data-s="bss"><b>.bss</b><span>zero-filled at load time</span></div>
+          <div class="se-r data" data-s="data"><b>.data</b><span>copied from the file</span></div>
+          <div class="se-r text" data-s="text"><b>.text</b><span>code, read-only</span></div>
+          <div class="se-lo">low addresses</div>
+        </div>
+        <div class="card note se-ans" id="seAns"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: ARRAY ============ -->
+  <section class="slide" data-name="array">
+    <h2>Arrays in the data section</h2>
+    <p class="lead muted" style="margin:0 0 14px">Memory is one long row of bytes, so a 2D array is stored <b>row by row</b> (row-major), one row after another. <b>Click a cell</b> of the C array.</p>
+    <div class="ar-grid">
+      <div class="ar-left">
+        <pre class="code c-src"><span class="k">int</span> graph[<span class="n">4</span>][<span class="n">4</span>] = { {<span class="n">1</span>, <span class="n">3</span>, <span class="n">3</span>, <span class="n">0</span>}, {<span class="n">0</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">2</span>},
+                    {<span class="n">1</span>, <span class="n">3</span>, <span class="n">0</span>, <span class="n">4</span>}, {<span class="n">2</span>, <span class="n">2</span>, <span class="n">1</span>, <span class="n">1</span>} };</pre>
+        <div class="card ar-mat-card">
+          <div class="ar-mat" id="arMat"></div>
+        </div>
+        <div class="card note ar-note"><b>dq or dd?</b> The lecture writes <code>dq</code>: every element is 8 bytes, as big as a register. A C <code>int</code> is really 4 bytes, so <code>dd</code> matches C exactly. Only the <b>element size</b> in the address changes.</div>
+      </div>
+      <div class="card ar-right">
+        <div class="ex-head">
+          <h4>In memory</h4>
+          <div class="seg" id="arSize"><button data-v="8" class="on">dq · 8 B</button><button data-v="4">dd · 4 B</button></div>
+        </div>
+        <pre class="code" id="arDecl"></pre>
+        <div class="ar-strip" id="arStrip"></div>
+        <div class="ar-calc" id="arCalc"></div>
+        <pre class="code" id="arAsm"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: INSTRUCTIONS ============ -->
+  <section class="slide" data-name="instructions">
+    <h2>The instructions you need</h2>
+    <p class="lead muted" style="margin:0 0 14px">An operand is a <b>register</b> (<code>rax</code>), a <b>constant</b> (<code>10</code>) or a <b>memory cell</b> (<code>qword[N]</code>: the 8 bytes at address <code>N</code>). At most <b>one</b> operand may be in memory.</p>
+    <div class="is-grid">
+      <div class="card is" style="--c:var(--violet)">
+        <h4>Moving data</h4>
+        <dl>
+          <dt><code>mov rax, rbx</code></dt><dd>rax = rbx</dd>
+          <dt><code>mov rcx, qword[N]</code></dt><dd>load from memory</dd>
+          <dt><code>mov qword[N], rcx</code></dt><dd>store to memory</dd>
+          <dt><code>push rax</code> / <code>pop rax</code></dt><dd>onto / off the stack</dd>
+        </dl>
+      </div>
+      <div class="card is" style="--c:var(--accent)">
+        <h4>Arithmetic</h4>
+        <dl>
+          <dt><code>add rax, rbx</code></dt><dd>rax = rax + rbx</dd>
+          <dt><code>sub rax, rcx</code></dt><dd>rax = rax − rcx</dd>
+          <dt><code>imul rdx, rdx</code></dt><dd>rdx = rdx · rdx (signed)</dd>
+          <dt><code>mul rcx</code></dt><dd>rdx:rax = rax · rcx (unsigned)</dd>
+          <dt><code>inc rcx</code> / <code>dec rcx</code></dt><dd>+1 / −1</dd>
+        </dl>
+      </div>
+      <div class="card is" style="--c:var(--amber)">
+        <h4>Compare &amp; jump</h4>
+        <dl>
+          <dt><code>cmp rcx, 10</code></dt><dd>computes rcx − 10, only sets the flags</dd>
+          <dt><code>jmp schleife</code></dt><dd>always jump</dd>
+          <dt><code>jge ende</code></dt><dd>jump if ≥ (after <code>cmp</code>)</dd>
+          <dt><code>xor rax, rax</code></dt><dd>rax = 0 (short and fast)</dd>
+        </dl>
+      </div>
+      <div class="card is" style="--c:var(--blue)">
+        <h4>Functions</h4>
+        <dl>
+          <dt><code>call f</code></dt><dd>push the return address, jump to <code>f</code></dd>
+          <dt><code>ret</code></dt><dd>pop the return address, jump back</dd>
+          <dt><code>leave</code></dt><dd><code>mov rsp, rbp</code> + <code>pop rbp</code></dd>
+        </dl>
+      </div>
+    </div>
+    <div class="is-foot">
+      <div class="card note"><b>Size specifier:</b> in <code>inc qword[x]</code> nothing tells the assembler how big <code>x</code> is, so you have to write <code>qword</code> (8 B), <code>dword</code> (4), <code>word</code> (2) or <code>byte</code> (1). With a register as the other operand, its size is used.</div>
+      <div class="card note"><b><code>mul</code> is special:</b> it always multiplies <code>rax</code>, and the 128-bit result goes into <code>rdx:rax</code>. So <code>mul</code> silently <b>overwrites rdx</b>. <code>imul a, b</code> with two operands keeps only 64 bits in <code>a</code>.</div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: JUMPS ============ -->
+  <section class="slide" data-name="jumps">
+    <h2>No <code class="h2c">if</code>, no <code class="h2c">for</code>: compare and jump</h2>
+    <div class="jp-grid">
+      <div class="jp-left">
+        <ul class="bl">
+          <li><code>cmp a, b</code> computes <b>a − b</b>, throws the result away and only keeps the <b>flags</b>: is it zero? negative? did it overflow?</li>
+          <li>A <b>conditional jump</b> right after it reads the flags and jumps to a <b>label</b>, or just goes on with the next line.</li>
+          <li><b>Loops are jumps and labels:</b> a label at the top, a test that jumps out, and a <code>jmp</code> back up.</li>
+        </ul>
+        <div class="jp-pat">
+          <pre class="code c-src"><span class="k">for</span> (<span class="p1">init</span>; <span class="p2">cond</span>; <span class="p3">step</span>) {
+    <span class="p4">body</span>
+}</pre>
+          <div class="jp-arr">→</div>
+          <pre class="code">    <span class="p1">init</span>
+<span class="lb">schleife</span>:
+    <span class="k">cmp</span> …       <span class="c">; test cond</span>
+    <span class="k">j</span><span class="p2">(not cond)</span> <span class="lb">ende</span>
+    <span class="p4">body</span>
+    <span class="p3">step</span>
+    <span class="k">jmp</span> <span class="lb">schleife</span>
+<span class="lb">ende</span>:</pre>
+        </div>
+        <div class="card note">The jump <b>leaves</b> the loop, so it tests the <b>opposite</b> of the C condition: <code>i &lt; 10</code> becomes <code>jge ende</code>, <code>rcx &lt;= N</code> becomes <code>jg ende</code>.</div>
+      </div>
+      <div class="card jp-card">
+        <div class="ex-head">
+          <form class="pg-form" id="jpForm">
+            <span class="k-lbl">cmp</span>
+            <input id="jpA" type="number" value="-1" inputmode="numeric">
+            <span>,</span>
+            <input id="jpB" type="number" value="1" inputmode="numeric">
+          </form>
+          <div class="rc-btns"><button class="btn" data-jp="3 3">3, 3</button><button class="btn" data-jp="7 2">7, 2</button><button class="btn" data-jp="-1 1">−1, 1</button></div>
+        </div>
+        <div class="jp-flags" id="jpFlags"></div>
+        <div class="jp-tab" id="jpTab"></div>
+        <div class="msg" id="jpMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: SUM OF SQUARES ============ -->
+  <section class="slide" data-name="squares">
+    <h2>Example: the sum of all squares</h2>
+    <p class="lead muted" style="margin:0 0 12px">Square every number from 1 to N, add the squares up and store the sum in <code>Ergebnis</code>. <b>Step</b> through it (or press <b>Space</b>) and watch the registers.</p>
+    <div class="sim big" id="sqSim"></div>
+  </section>
+
+  <!-- ============ SLIDE: C TO ASSEMBLER ============ -->
+  <section class="slide" data-name="c-to-asm">
+    <h2>From C code to assembler</h2>
+    <p class="lead muted" style="margin:0 0 12px">The lecture's loop, translated line by line. The part of the C code that the current instruction belongs to lights up. Try your own C code in <a class="ext" href="https://godbolt.org/" target="_blank" rel="noopener">Compiler Explorer</a>.</p>
+    <div class="sim big" id="caSim"></div>
+  </section>
+
+  <!-- ============ SLIDE: FACTORIAL ============ -->
+  <section class="slide" data-name="factorial">
+    <h2>What does this code compute?</h2>
+    <div class="fa-grid">
+      <div class="sim big" id="faSim"></div>
+      <div class="card fa-exp">
+        <div class="fa-h">Explanation <span class="muted">(Space for the next hint)</span></div>
+        <ol class="fa-list" id="faList">
+          <li>A loop with its counter in <code>rcx</code>, starting at <code>n</code> (lines 2, 4–9).</li>
+          <li><code>rax</code> starts at 1 and is <b>multiplied</b> by <code>rcx</code> in every round (line 7).</li>
+          <li><code>rcx</code> is <b>decremented</b> (line 8) …</li>
+          <li>… and the loop repeats until <code>rcx = 0</code> (lines 9, 5–6).</li>
+          <li><code>rax</code> holds the result when the function returns (line 11).</li>
+          <li class="fa-res">rax = n · (n−1) · … · 2 · 1: the code computes the <b>factorial n!</b></li>
+        </ol>
+        <div class="card note fa-note"><b>Careful:</b> <code>mul rcx</code> also writes <code>rdx</code> (the upper 64 bits of the product). And a real <code>_start</code> has no caller to <code>ret</code> to: it ends with the <code>exit</code> system call. Read it as the body of a function.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: STACK ============ -->
+  <section class="slide" data-name="stack">
+    <h2>The stack grows down</h2>
+    <div class="sk-grid">
+      <div class="sk-left">
+        <ul class="bl">
+          <li>The stack is a memory area for short-lived data: return addresses, saved registers, local variables.</li>
+          <li><code>rsp</code> (stack pointer) always points at the <b>top</b>: the value pushed last.</li>
+          <li>It starts at a <b>high address</b> and grows <b>towards lower addresses</b>. So when the stack grows, <b>rsp gets smaller</b>.</li>
+        </ul>
+        <div class="sk-eq">
+          <div class="card"><code>push rax</code><span>=</span><code>sub rsp, 8</code><code>mov [rsp], rax</code></div>
+          <div class="card"><code>pop rax</code><span>=</span><code>mov rax, [rsp]</code><code>add rsp, 8</code></div>
+        </div>
+        <div class="card note"><b>Pop does not erase.</b> The value stays in memory, it is just above <code>rsp</code> now, and the next <code>push</code> overwrites it. Last in, first out.</div>
+      </div>
+      <div class="card sk-card">
+        <div class="ex-head">
+          <form class="pg-form" id="skForm">
+            <label for="skIn">push</label>
+            <input id="skIn" type="number" value="5" inputmode="numeric">
+            <button class="btn primary" type="submit">Push</button>
+          </form>
+          <div class="rc-btns"><button class="btn" id="skPop">pop rax</button><button class="btn" id="skReset">Reset</button></div>
+        </div>
+        <div class="sk-body">
+          <div class="sk-stack" id="skStack"></div>
+          <div class="sk-regs" id="skRegs"></div>
+        </div>
+        <div class="msg" id="skMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: CALLING CONVENTION ============ -->
+  <section class="slide" data-name="convention">
+    <h2>The C calling convention (System V, x86-64)</h2>
+    <p class="lead muted" style="margin:0 0 14px">Code from different compilers and hand-written assembler can call each other because everyone agrees <b>where</b> arguments go, where the result comes back, and which registers must survive a call.</p>
+    <div class="cc-grid">
+      <div class="card cc-tab">
+        <div class="cc-row h"><span>Job</span><span>Register</span></div>
+        <div class="cc-row"><span>Arguments 1 – 6</span><span><code>rdi</code> <code>rsi</code> <code>rdx</code> <code>rcx</code> <code>r8</code> <code>r9</code></span></div>
+        <div class="cc-row"><span>Argument 7, 8, …</span><span>on the stack</span></div>
+        <div class="cc-row hl"><span>Return value</span><span><code>rax</code></span></div>
+        <div class="cc-row"><span>Stack pointer</span><span><code>rsp</code></span></div>
+        <div class="cc-row"><span>Frame pointer</span><span><code>rbp</code></span></div>
+        <div class="cc-row"><span><b>Callee-saved</b>: a function must restore them before <code>ret</code></span><span><code>rbx</code> <code>rbp</code> <code>r12</code>–<code>r15</code></span></div>
+        <div class="cc-row"><span><b>Caller-saved</b>: any call may destroy them</span><span><code>rax</code> <code>rcx</code> <code>rdx</code> <code>rsi</code> <code>rdi</code> <code>r8</code>–<code>r11</code></span></div>
+        <div class="cc-mn muted">Memory hook for the order: <b>D</b>iane's <b>S</b>ilk <b>D</b>ress <b>C</b>osts <b>$89</b>: rdi, rsi, rdx, rcx, r8, r9.</div>
+      </div>
+      <div class="card cc-demo">
+        <div class="ex-head">
+          <h4>Calling a function</h4>
+          <div class="rc-btns"><span class="muted">arguments</span><div class="seg" id="ccN"><button>1</button><button>2</button><button class="on">3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button></div></div>
+        </div>
+        <pre class="code c-src" id="ccC"></pre>
+        <div class="cc-map" id="ccMap"></div>
+        <pre class="code" id="ccAsm"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE: STACK FRAME ============ -->
+  <section class="slide" data-name="frame">
+    <h2>A function call, step by step: the stack frame</h2>
+    <div class="fr-grid">
+      <div class="card fr-card">
+        <div class="ex-head">
+          <h4><code>main</code> calls <code>square(7)</code></h4>
+          <div class="rc-btns"><button class="btn" id="frReset">Reset</button><button class="btn primary" id="frStep">Step ›</button></div>
+        </div>
+        <div class="fr-body">
+          <pre class="code fr-code" id="frCode"></pre>
+          <div class="fr-stack" id="frStack"></div>
+        </div>
+        <div class="fr-regs" id="frRegs"></div>
+        <div class="msg" id="frMsg"></div>
+      </div>
+      <div class="fr-right">
+        <div class="card fr-why">
+          <h4>Why do we need a stack frame?</h4>
+          <ul class="bl">
+            <li><b>A fixed point of reference.</b> <code>rsp</code> moves with every <code>push</code>, <code>rbp</code> does not. Locals and arguments always sit at the same offset: <code>[rbp-8]</code>.</li>
+            <li><b>Protects the caller's stack and makes it restorable.</b> <code>mov rsp, rbp</code> + <code>pop rbp</code> drops everything the function put there, and the stack is exactly as before the call.</li>
+            <li><b>Every call gets its own frame,</b> so recursion works: each call has its own locals.</li>
+            <li>The saved <code>rbp</code> values form a chain from frame to frame. Debuggers follow it to print a <b>backtrace</b>.</li>
+          </ul>
+        </div>
+        <div class="card note"><b>Prologue</b> <code>push rbp</code> · <code>mov rbp, rsp</code> · <code>sub rsp, n</code><br><b>Epilogue</b> <code>mov rsp, rbp</code> · <code>pop rbp</code> · <code>ret</code> &nbsp;<span class="muted">(the first two = <code>leave</code>)</span></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav">
+  <button class="btn" id="prev">← Prev</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="next">Next →</button>
+</nav>
+<span class="hint">← → to navigate · space = step demo</span>
+
+<script src="assembler.js"></script>
+</body>
+</html>

@@ -13,6 +13,8 @@ const topics = [
     file: 'ipc.html', color: '#6f58e0', height: 230, thickness: 50 },
   { id: 'memory', title: 'Allocation Strategies', subtitle: 'Bump, First, Next, Best, Worst Fit, the buddy system and SLUB',
     file: 'memory.html', color: '#b8457a', height: 218, thickness: 46 },
+  { id: 'assembler', title: 'Assembler', subtitle: 'x86-64: registers, loops, the stack and the C calling convention',
+    file: 'assembler.html', color: '#2e7d32', height: 226, thickness: 48 },
 ];
 
 const MIN_ROWS = 3;
